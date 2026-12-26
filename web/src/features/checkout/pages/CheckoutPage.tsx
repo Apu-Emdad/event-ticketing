@@ -54,7 +54,7 @@ export const CheckoutPage = () => {
         <Paper withBorder radius="lg">
           <ErrorState
             message="We could not load your hold."
-            onRetry={() => void refetch()}
+            onRetry={() => refetch()}
           />
         </Paper>
       </>

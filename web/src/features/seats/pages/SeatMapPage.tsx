@@ -30,7 +30,7 @@ export const SeatMapPage = () => {
       <Paper withBorder radius="lg">
         <ErrorState
           message="We could not load the seats."
-          onRetry={() => void refetch()}
+          onRetry={() => refetch()}
         />
       </Paper>
     );

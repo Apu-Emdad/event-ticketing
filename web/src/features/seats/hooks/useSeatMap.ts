@@ -24,7 +24,7 @@ export const useSeatMap = () => {
         setOnline(isOnline);
         // changes may have been missed while offline
         if (isOnline) {
-          void queryClient.invalidateQueries({ queryKey: SEAT_MAP_KEY });
+          queryClient.invalidateQueries({ queryKey: SEAT_MAP_KEY });
         }
       },
     });
