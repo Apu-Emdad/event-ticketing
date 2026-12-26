@@ -1,7 +1,6 @@
-import { Paper, Text, Title } from '@mantine/core';
+import { Paper, Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Logo } from '@/shared/components/ui/Logo';
-import classes from './AuthLayout.module.css';
 
 interface Props {
   title: string;
@@ -11,7 +10,15 @@ interface Props {
 
 export const AuthLayout = ({ title, subtitle, children }: Props) => {
   return (
-    <main className={classes.root}>
+    <Stack
+      component="main"
+      align="center"
+      justify="center"
+      gap="lg"
+      mih="100dvh"
+      px="md"
+      py="xl"
+    >
       <Logo />
       <Paper
         withBorder
@@ -28,6 +35,6 @@ export const AuthLayout = ({ title, subtitle, children }: Props) => {
         </Text>
         {children}
       </Paper>
-    </main>
+    </Stack>
   );
 };
