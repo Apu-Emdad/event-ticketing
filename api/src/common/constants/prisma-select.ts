@@ -16,6 +16,10 @@ export const BOOKING_SELECT = {
   payable: true,
   eventInfo: { select: { uid: true, name: true, startsAt: true } },
   userInfo: { select: { uid: true, userName: true, email: true } },
+  payments: {
+    orderBy: { id: 'desc' },
+    select: { paymentRef: true, status: true },
+  },
   seats: {
     orderBy: { id: 'asc' },
     select: {

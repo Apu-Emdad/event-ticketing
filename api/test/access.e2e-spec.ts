@@ -44,11 +44,13 @@ const bookingA = {
   uid: 'booking-a',
   userInfo: { uid: customerA.uid },
   eventInfo: eventA,
+  payments: [{ paymentRef: 'PAY-A' }],
 };
 const bookingB = {
   uid: 'booking-b',
   userInfo: { uid: customerB.uid },
   eventInfo: eventB,
+  payments: [],
 };
 
 describe('Access rules (e2e)', () => {
@@ -63,6 +65,9 @@ describe('Access rules (e2e)', () => {
         user: fakeTable([customerA, customerB, organizerA, organizerB]),
         booking: fakeTable([bookingA, bookingB]),
         event: fakeTable([eventA, eventB]),
+        webhookEvent: {
+          findMany: async () => [{ outcome: 'AMOUNT_MISMATCH' }],
+        },
       })
       .overrideProvider(RedisService)
       .useValue(new FakeRedis())
@@ -117,6 +122,16 @@ describe('Access rules (e2e)', () => {
   it('an organizer opens bookings of their own events only', async () => {
     await get('/bookings/booking-a', organizerA).expect(200);
     await get('/bookings/booking-a', organizerB).expect(404);
+  });
+
+  it('only the organizer sees the webhook events of a booking', async () => {
+    const organizer = await get('/bookings/booking-a', organizerA).expect(200);
+    expect(organizer.body.data.webhookEvents).toEqual([
+      { outcome: 'AMOUNT_MISMATCH' },
+    ]);
+
+    const customer = await get('/bookings/booking-a', customerA).expect(200);
+    expect(customer.body.data).not.toHaveProperty('webhookEvents');
   });
 
   it('an organizer lists only their own events', async () => {

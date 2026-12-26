@@ -55,10 +55,30 @@ export class BookingsService {
       throw new NotFoundException('Booking not found');
     }
 
+    // the organizer can see why a payment was not accepted
+    const webhookEvents =
+      authUser.role === ROLE.ORGANIZER
+        ? await this.prisma.webhookEvent.findMany({
+            where: {
+              paymentRef: {
+                in: booking.payments.map((payment) => payment.paymentRef),
+              },
+            },
+            orderBy: { id: 'desc' },
+            select: {
+              paymentRef: true,
+              type: true,
+              outcome: true,
+              rawBody: true,
+              receivedAt: true,
+            },
+          })
+        : undefined;
+
     return {
       status: HttpStatus.OK,
       message: 'Booking fetched successfully',
-      data: booking,
+      data: { ...booking, webhookEvents },
     };
   }
 }

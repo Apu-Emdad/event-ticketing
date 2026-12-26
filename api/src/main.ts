@@ -13,7 +13,10 @@ import { SWAGGER_CUSTOM_CSS, SWAGGER_CUSTOM_JS } from './swagger/swagger-ui.js';
 const DOCS_PATH = `${API_PREFIX}/docs`;
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // the webhook signature is checked over the raw body
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
   configureApp(app);
 
   const swaggerConfig = new DocumentBuilder()

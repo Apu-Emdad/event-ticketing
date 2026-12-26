@@ -6,6 +6,7 @@ const validEnv = {
   REDIS_PORT: '6380',
   JWT_ACCESS_SECRET: 'a-test-access-secret-at-least-32-chars',
   JWT_REFRESH_SECRET: 'a-test-refresh-secret-at-least-32-chars',
+  PAYMENT_WEBHOOK_SECRET: 'whsec_fullstack_test',
 };
 
 describe('validateEnv', () => {
@@ -21,6 +22,7 @@ describe('validateEnv', () => {
       JWT_ACCESS_EXPIRES_IN: 900,
       JWT_REFRESH_SECRET: validEnv.JWT_REFRESH_SECRET,
       JWT_REFRESH_EXPIRES_IN: 604800,
+      PAYMENT_WEBHOOK_SECRET: validEnv.PAYMENT_WEBHOOK_SECRET,
       WEB_ORIGIN: 'http://localhost:5001',
     });
   });

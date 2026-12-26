@@ -54,6 +54,10 @@ export class Env {
   @IsPositive()
   JWT_REFRESH_EXPIRES_IN: number = 604800;
 
+  @IsString()
+  @IsNotEmpty()
+  PAYMENT_WEBHOOK_SECRET: string;
+
   @IsUrl({ require_tld: false })
   WEB_ORIGIN: string = 'http://localhost:5001';
 }
