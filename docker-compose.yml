@@ -81,6 +81,22 @@ services:
       timeout: 5s
       retries: 10
 
+  web:
+    build:
+      context: ./web
+      target: runtime
+      args:
+        VITE_API_URL: http://localhost:${PORT}/api
+    image: event-ticketing-web
+    container_name: event-ticketing-web
+    restart: unless-stopped
+    # same port as WEB_ORIGIN
+    ports:
+      - '5001:4173'
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   redis-data:
