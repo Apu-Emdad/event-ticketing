@@ -11,6 +11,8 @@ import { RedisModule } from './infra/redis/redis.module.js';
 import { TokenModule } from './infra/token/token.module.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { BookingsModule } from './modules/bookings/bookings.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 
 @Module({
@@ -26,6 +28,8 @@ import { RolesGuard } from './common/guards/roles.guard.js';
     TokenModule,
     ErrorLoggerModule,
     AuthModule,
+    BookingsModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
   providers: [

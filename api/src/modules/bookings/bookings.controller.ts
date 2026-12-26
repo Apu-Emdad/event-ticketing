@@ -1,0 +1,37 @@
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { ROLE } from '../../common/constants/roles.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { BookingsQueryDto } from './bookings.dto.js';
+import { BookingsService } from './bookings.service.js';
+
+@ApiBearerAuth()
+@ApiTags('Bookings')
+@Controller('bookings')
+export class BookingsController {
+  constructor(private readonly bookingsService: BookingsService) {}
+
+  @Get()
+  @Roles(ROLE.CUSTOMER)
+  async getMyBookings(
+    @Query() query: BookingsQueryDto,
+    @CurrentUser() authUser: AuthUser,
+    @Res() res: Response,
+  ) {
+    const result = await this.bookingsService.getMyBookings(query, authUser);
+    res.status(result.status).json(result);
+  }
+
+  @Get(':uid')
+  async getBooking(
+    @Param('uid') uid: string,
+    @CurrentUser() authUser: AuthUser,
+    @Res() res: Response,
+  ) {
+    const result = await this.bookingsService.getBooking(uid, authUser);
+    res.status(result.status).json(result);
+  }
+}
