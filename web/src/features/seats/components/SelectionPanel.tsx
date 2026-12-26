@@ -7,6 +7,7 @@ import {
   Paper,
   Table,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
@@ -21,6 +22,8 @@ export interface PickedSeat {
 interface Props {
   seats: PickedSeat[];
   maxSeats: number;
+  couponCode: string;
+  onCouponChange: (couponCode: string) => void;
   messages: string[];
   isHolding: boolean;
   onHold: () => void;
@@ -29,6 +32,8 @@ interface Props {
 export const SelectionPanel = ({
   seats,
   maxSeats,
+  couponCode,
+  onCouponChange,
   messages,
   isHolding,
   onHold,
@@ -85,6 +90,15 @@ export const SelectionPanel = ({
             {formatBdt(total)}
           </Text>
         </Group>
+        <TextInput
+          aria-label="Coupon code"
+          placeholder="Coupon code (optional)"
+          maxLength={50}
+          disabled={isHolding}
+          value={couponCode}
+          onChange={(event) => onCouponChange(event.currentTarget.value)}
+          mb="sm"
+        />
         <Box role="alert">
           {messages.map((message) => (
             <Alert

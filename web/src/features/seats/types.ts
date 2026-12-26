@@ -40,12 +40,8 @@ export interface SeatChange {
 export interface HoldParams {
   eventUid: string;
   seatUids: string[];
+  couponCode: string;
   idempotencyKey: string;
-}
-
-export interface Hold {
-  bookingUid: string;
-  expiresAt: string;
 }
 
 export interface Violation {

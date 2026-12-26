@@ -3,7 +3,7 @@ import { ROLE, type RoleName } from './roles';
 export const ROUTES = {
   login: '/login',
   seats: '/',
-  checkout: '/checkout',
+  checkout: '/checkout/:bookingUid',
   bookings: '/bookings',
   dashboard: '/dashboard',
 } as const;

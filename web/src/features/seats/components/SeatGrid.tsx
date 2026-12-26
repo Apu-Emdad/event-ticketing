@@ -166,7 +166,7 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                         fw={500}
                         style={{
                           // keeps the focused seat clear of the phone panel and row name
-                          scrollMargin: '80px 8px 260px 32px',
+                          scrollMargin: '80px 8px 320px 32px',
                           cursor:
                             seat.status === 'FREE' ? 'pointer' : 'not-allowed',
                         }}
