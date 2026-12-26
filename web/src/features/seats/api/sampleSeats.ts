@@ -1,9 +1,9 @@
-// temporary sample data, delete this file when the seat API is ready
 // open /?sample=loading, empty, error, reconnecting or taken to see that state
-import dayjs from 'dayjs';
+import { holdSampleBooking } from '@/features/bookings/api/sampleBookings';
+import type { Booking } from '@/features/bookings/types';
+import { sample, wait } from '@/shared/utils/sample';
 import {
   HoldError,
-  type Hold,
   type HoldParams,
   type SeatListener,
   type SeatMap,
@@ -19,9 +19,6 @@ const SECTIONS = [
 ];
 const SOLD = 'A-4 A-5 D-6 D-7 H-8 H-9 H-10 K-1 K-2'.split(' ');
 const HELD = 'B-3 B-4 E-9 E-10'.split(' ');
-
-const sample = () => new URLSearchParams(window.location.search).get('sample');
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const statusOf = (uid: string): SeatStatus => {
   if (SOLD.includes(uid)) return 'SOLD';
@@ -74,7 +71,8 @@ const lonelySeats = (row: SeatRow, picked: string[]): string[] => {
 
 export const holdSampleSeats = async ({
   seatUids,
-}: HoldParams): Promise<Hold> => {
+  couponCode,
+}: HoldParams): Promise<Booking> => {
   await wait(500);
   const violations = seatMap.sections
     .flatMap((section) => section.rows)
@@ -86,10 +84,16 @@ export const holdSampleSeats = async ({
       message: `This leaves ${uids.join(' and ')} alone. Pick ${uids.length > 1 ? 'them' : 'it'} too, or move your seats.`,
     }));
   if (violations.length > 0) throw new HoldError(violations);
-  return {
-    bookingUid: 'BK-1005',
-    expiresAt: dayjs().add(8, 'm').toISOString(),
-  };
+  return holdSampleBooking(
+    seatMap.sections.flatMap(({ name, price, rows }) =>
+      rows.flatMap((row) =>
+        row.seats
+          .filter((seat) => seatUids.includes(seat.uid))
+          .map((seat) => ({ row: row.name, number: seat.number, name, price })),
+      ),
+    ),
+    couponCode,
+  );
 };
 
 export const listenToSampleSeats = (listener: SeatListener) => {

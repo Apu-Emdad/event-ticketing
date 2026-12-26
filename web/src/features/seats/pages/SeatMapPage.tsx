@@ -3,7 +3,7 @@ import { nanoid } from '@reduxjs/toolkit';
 import { IconPlugConnectedX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { generatePath, useNavigate } from 'react-router';
 import { EmptyState } from '@/shared/components/ui/EmptyState';
 import { ErrorState } from '@/shared/components/ui/ErrorState';
 import { ROUTES } from '@/shared/constants/routes';
@@ -30,7 +30,7 @@ export const SeatMapPage = () => {
       <Paper withBorder radius="lg">
         <ErrorState
           message="We could not load the seats."
-          onRetry={() => void refetch()}
+          onRetry={() => refetch()}
         />
       </Paper>
     );
@@ -69,16 +69,18 @@ export const SeatMapPage = () => {
 const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
   const navigate = useNavigate();
   const { event, sections } = seatMap;
-  // the key changes with the seats, so a retry of the same seats is one hold
+  // the key changes with the selection, so a retry of the same one is one hold
   const [selection, setSelection] = useState({
     seatUids: [] as string[],
+    couponCode: '',
     idempotencyKey: nanoid(),
   });
   const [isOverLimit, setIsOverLimit] = useState(false);
 
   const hold = useMutation({
     mutationFn: seatsApi.hold,
-    onSuccess: () => navigate(ROUTES.checkout),
+    onSuccess: ({ uid }) =>
+      navigate(generatePath(ROUTES.checkout, { bookingUid: uid })),
   });
 
   const picked = sections.flatMap((section) =>
@@ -109,6 +111,7 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
     setIsOverLimit(false);
     hold.reset();
     setSelection({
+      ...selection,
       seatUids: isSelected
         ? seatUids.filter((uid) => uid !== seat.uid)
         : [...seatUids, seat.uid],
@@ -117,7 +120,7 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
   };
 
   return (
-    <Grid gap="lg" pb={{ base: 240, md: 0 }}>
+    <Grid gap="lg" pb={{ base: 300, md: 0 }}>
       <Grid.Col span={{ base: 12, md: 8 }}>
         <SeatGrid
           sections={sections}
@@ -128,6 +131,15 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
       <Grid.Col span={{ base: 12, md: 4 }}>
         <SelectionPanel
           seats={isOwnHold ? picked : seats}
+          couponCode={selection.couponCode}
+          onCouponChange={(couponCode) => {
+            hold.reset();
+            setSelection({
+              ...selection,
+              couponCode,
+              idempotencyKey: nanoid(),
+            });
+          }}
           maxSeats={event.maxSeatsPerBooking}
           messages={[
             ...(taken.length > 0
@@ -145,6 +157,7 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
             hold.mutate({
               eventUid: event.uid,
               seatUids,
+              couponCode: selection.couponCode.trim(),
               idempotencyKey: selection.idempotencyKey,
             })
           }

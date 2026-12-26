@@ -18,7 +18,6 @@ import { configureInterceptor } from '@/shared/api/interceptor';
 
 const rootReducer = combineReducers({ auth: authReducer });
 
-// a page reload keeps the session
 const persistedReducer = persistReducer(
   { key: 'event-ticketing', storage, whitelist: ['auth'] },
   rootReducer,

@@ -1,4 +1,3 @@
-// same values as the API
 export const ROLE = {
   CUSTOMER: 'CUSTOMER',
   ORGANIZER: 'ORGANIZER',

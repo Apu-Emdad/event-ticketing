@@ -39,7 +39,6 @@ const LOOK_PROPS: Record<SeatLook, ActionIconProps> = {
 
 const SEAT_RADIUS = '9px 9px 5px 5px';
 
-// row and column steps of each arrow key
 const STEPS: Record<string, [number, number]> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
@@ -166,7 +165,7 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                         fw={500}
                         style={{
                           // keeps the focused seat clear of the phone panel and row name
-                          scrollMargin: '80px 8px 260px 32px',
+                          scrollMargin: '80px 8px 320px 32px',
                           cursor:
                             seat.status === 'FREE' ? 'pointer' : 'not-allowed',
                         }}

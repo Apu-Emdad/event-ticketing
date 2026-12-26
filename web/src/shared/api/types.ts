@@ -1,6 +1,5 @@
 import type { RoleName } from '@/shared/constants/roles';
 
-// shape of every API response
 export interface Result<T = unknown> {
   status: number;
   message: string;
@@ -17,7 +16,6 @@ export interface AuthUser {
   createdAt: string;
 }
 
-// data of login and refresh
 export interface AuthPayload {
   accessToken: string;
   tokenType: string;

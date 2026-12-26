@@ -6,7 +6,6 @@ export interface NavItem {
   url: string;
 }
 
-// this only hides links, the API guards the data
 export const NAV_ITEMS: Record<RoleName, NavItem[]> = {
   [ROLE.CUSTOMER]: [
     { label: 'Seat map', url: ROUTES.seats },

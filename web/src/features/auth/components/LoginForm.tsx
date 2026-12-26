@@ -18,7 +18,6 @@ export const LoginForm = () => {
 
   const login = useMutation({
     mutationFn: authApi.login,
-    // GuestOnly then opens the right page
     onSuccess: (payload) => dispatch(setSession(payload)),
   });
   const form = useForm<LoginValues>({
