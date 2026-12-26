@@ -6,7 +6,6 @@ import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { authApi } from '@/features/auth/api/authApi';
 import { clearSession } from '@/features/auth/store/authSlice';
 import { NAV_ITEMS } from '@/shared/constants/navItems';
-import { ColorSchemeToggle } from '../ui/ColorSchemeToggle';
 import { Logo } from '../ui/Logo';
 import classes from './AppLayout.module.css';
 
@@ -44,7 +43,6 @@ export const Header = () => {
         ))}
       </nav>
       <div className={classes.tools}>
-        <ColorSchemeToggle />
         <Menu position="bottom-end" width={220}>
           <Menu.Target>
             <Button

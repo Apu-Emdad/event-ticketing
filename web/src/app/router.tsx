@@ -14,7 +14,7 @@ import { ROLE } from '@/shared/constants/roles';
 import { ROUTES } from '@/shared/constants/routes';
 import { NotFoundPage } from './NotFoundPage';
 
-export const routes: RouteObject[] = [
+const routes: RouteObject[] = [
   {
     element: <GuestOnly />,
     children: [{ path: ROUTES.login, element: <LoginPage /> }],

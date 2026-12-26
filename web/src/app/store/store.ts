@@ -26,11 +26,6 @@ const persistedReducer = persistReducer(
 
 export type RootState = ReturnType<typeof rootReducer>;
 
-// store without localStorage, for tests
-export const makeStore = (preloadedState?: Partial<RootState>) => {
-  return configureStore({ reducer: rootReducer, preloadedState });
-};
-
 export const store = configureStore({
   reducer: persistedReducer,
   middleware: (getDefaultMiddleware) =>
