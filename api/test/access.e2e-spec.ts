@@ -1,0 +1,135 @@
+import { JwtService } from '@nestjs/jwt';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { ROLE, type RoleName } from '../src/common/constants/roles.js';
+import { PrismaService } from '../src/infra/prisma/prisma.service.js';
+import { RedisService } from '../src/infra/redis/redis.service.js';
+import { FakeRedis } from './fakes/fake-redis.js';
+
+type Row = Record<string, any>;
+
+// supports equality only, also inside relations
+const matches = (row: Row, where: Row): boolean =>
+  Object.entries(where).every(([key, value]) =>
+    value !== null && typeof value === 'object'
+      ? matches(row[key], value)
+      : row[key] === value,
+  );
+
+const fakeTable = (rows: Row[]) => ({
+  findUnique: async ({ where }: { where: Row }) =>
+    rows.find((row) => matches(row, where)) ?? null,
+  findFirst: async ({ where }: { where: Row }) =>
+    rows.find((row) => matches(row, where)) ?? null,
+  findMany: async ({ where }: { where: Row }) =>
+    rows.filter((row) => matches(row, where)),
+  count: async ({ where }: { where: Row }) =>
+    rows.filter((row) => matches(row, where)).length,
+});
+
+const user = (uid: string, role: RoleName) => ({ uid, userName: uid, role });
+
+const customerA = user('customer-a', ROLE.CUSTOMER);
+const customerB = user('customer-b', ROLE.CUSTOMER);
+const organizerA = user('organizer-a', ROLE.ORGANIZER);
+const organizerB = user('organizer-b', ROLE.ORGANIZER);
+
+const eventA = { uid: 'event-a', organizerInfo: { uid: organizerA.uid } };
+const eventB = { uid: 'event-b', organizerInfo: { uid: organizerB.uid } };
+
+const bookingA = {
+  uid: 'booking-a',
+  userInfo: { uid: customerA.uid },
+  eventInfo: eventA,
+};
+const bookingB = {
+  uid: 'booking-b',
+  userInfo: { uid: customerB.uid },
+  eventInfo: eventB,
+};
+
+describe('Access rules (e2e)', () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({
+        user: fakeTable([customerA, customerB, organizerA, organizerB]),
+        booking: fakeTable([bookingA, bookingB]),
+        event: fakeTable([eventA, eventB]),
+      })
+      .overrideProvider(RedisService)
+      .useValue(new FakeRedis())
+      .compile();
+
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const get = (path: string, as: typeof customerA) => {
+    const token = app
+      .get(JwtService)
+      .sign({ sub: as.uid, userName: as.userName, role: as.role });
+    return request(app.getHttpServer())
+      .get(`/api${path}`)
+      .set('Authorization', `Bearer ${token}`);
+  };
+
+  it.each(['/bookings', '/bookings/booking-a', '/reports/events'])(
+    'GET %s needs a login',
+    async (path) => {
+      await request(app.getHttpServer()).get(`/api${path}`).expect(401);
+    },
+  );
+
+  it('a customer opens their own booking', async () => {
+    const res = await get('/bookings/booking-a', customerA).expect(200);
+    expect(res.body.data.uid).toBe('booking-a');
+  });
+
+  it("TC-20: another customer's booking looks like a missing one", async () => {
+    const other = await get('/bookings/booking-a', customerB).expect(404);
+    const missing = await get('/bookings/no-such', customerB).expect(404);
+    expect(other.body.message).toBe(missing.body.message);
+  });
+
+  it('TC-20: a customer gets 403 on a report', async () => {
+    await get('/reports/events', customerA).expect(403);
+  });
+
+  it('a customer lists only their own bookings', async () => {
+    const res = await get('/bookings', customerA).expect(200);
+    expect(res.body.data.total).toBe(1);
+    expect(res.body.data.bookings).toMatchObject([{ uid: 'booking-a' }]);
+  });
+
+  it('an organizer opens bookings of their own events only', async () => {
+    await get('/bookings/booking-a', organizerA).expect(200);
+    await get('/bookings/booking-a', organizerB).expect(404);
+  });
+
+  it('an organizer lists only their own events', async () => {
+    const res = await get('/reports/events', organizerA).expect(200);
+    expect(res.body.data).toMatchObject([{ uid: 'event-a' }]);
+    expect(res.body.data).toHaveLength(1);
+  });
+
+  it('the customer booking list is closed to organizers', async () => {
+    await get('/bookings', organizerA).expect(403);
+  });
+
+  it('rejects a page size over 100', async () => {
+    await get('/bookings?pageSize=101', customerA).expect(400);
+  });
+});
