@@ -8,7 +8,10 @@ import {
 import dayjs from 'dayjs';
 import { BOOKING_SELECT } from '../../common/constants/prisma-select.js';
 import type { Result } from '../../common/interfaces/result.interface.js';
-import { BookingStatus } from '../../generated/prisma/enums.js';
+import {
+  activeClaim,
+  clearClaims,
+} from '../../common/utils/seat-claims.util.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RateLimitService } from '../../infra/redis/rate-limit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -96,19 +99,11 @@ export class HoldsService {
         // the time is read after the wait for the locks
         const now = dayjs();
 
-        // 6. loading the rows; a claim is active if it is sold or still held
-        const activeClaim = {
-          eventId: event.id,
-          bookingInfo: {
-            OR: [
-              { status: BookingStatus.PAID },
-              { status: BookingStatus.HELD, expiresAt: { gt: now.toDate() } },
-            ],
-          },
-        };
+        // 6. loading the rows with their active claims
+        const claimed = activeClaim(event.id, now);
         const rowSeats = await tx.seat.findMany({
           where: { id: { in: lockedSeats.map((seat) => seat.id) } },
-          include: { claims: { where: activeClaim } },
+          include: { claims: { where: claimed } },
           orderBy: [{ row: 'asc' }, { number: 'asc' }],
         });
 
@@ -139,7 +134,7 @@ export class HoldsService {
           const freeSeats = await tx.seat.count({
             where: {
               sectionInfo: { venueId: event.venueId },
-              claims: { none: activeClaim },
+              claims: { none: claimed },
             },
           });
           if (freeSeats === 2) lonely = [];
@@ -182,18 +177,7 @@ export class HoldsService {
         }
 
         // 8. removing what expired holds left on these seats
-        await tx.booking.updateMany({
-          where: {
-            status: 'HELD',
-            seatClaims: {
-              some: { eventId: event.id, seatId: { in: seatIds } },
-            },
-          },
-          data: { status: 'EXPIRED' },
-        });
-        await tx.seatClaim.deleteMany({
-          where: { eventId: event.id, seatId: { in: seatIds } },
-        });
+        await clearClaims(tx, event.id, seatIds);
 
         // 9. fixing the price at this moment
         const { seats: seatPrices, ...totals } = priceBooking(
