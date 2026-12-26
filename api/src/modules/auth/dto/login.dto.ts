@@ -4,7 +4,7 @@ import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({
-    example: 'admin',
+    example: 'customer',
     description:
       'Username or email. A value containing "@" is treated as an email.',
   })

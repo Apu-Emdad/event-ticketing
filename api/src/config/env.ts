@@ -56,30 +56,6 @@ export class Env {
 
   @IsUrl({ require_tld: false })
   WEB_ORIGIN: string = 'http://localhost:5001';
-
-  @IsUrl({ require_tld: false })
-  WEB_URL: string = 'http://localhost:5001';
-
-  @IsString()
-  @IsNotEmpty()
-  SMTP_HOST: string;
-
-  // port 465 uses TLS; others use STARTTLS
-  @IsInt()
-  @IsPositive()
-  SMTP_PORT: number = 587;
-
-  @IsString()
-  @IsNotEmpty()
-  SMTP_USER: string;
-
-  @IsString()
-  @IsNotEmpty()
-  SMTP_PASS: string;
-
-  @IsString()
-  @IsNotEmpty()
-  MAIL_FROM: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {

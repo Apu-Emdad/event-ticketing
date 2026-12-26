@@ -135,7 +135,7 @@ export const SWAGGER_CUSTOM_JS = `
     window.fetch = async (...args) => {
       const res = await originalFetch(...args);
       const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
-      if (/\\/auth\\/(login|register|refresh)$/.test(url) && res.ok) {
+      if (/\\/auth\\/(login|refresh)$/.test(url) && res.ok) {
         const body = await res.clone().json().catch(() => null);
         const token = body?.data?.accessToken;
         if (token) {
