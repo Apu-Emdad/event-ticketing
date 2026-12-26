@@ -6,15 +6,12 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ErrorMessageInterceptor } from './common/interceptors/error-message.interceptor.js';
 import { validateEnv } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
-import { MailModule } from './infra/mail/mail.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 import { TokenModule } from './infra/token/token.module.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
-import { ProfileModule } from './modules/profile/profile.module.js';
-import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -26,12 +23,9 @@ import { UsersModule } from './modules/users/users.module.js';
     }),
     PrismaModule,
     RedisModule,
-    MailModule,
     TokenModule,
     ErrorLoggerModule,
     AuthModule,
-    UsersModule,
-    ProfileModule,
   ],
   controllers: [HealthController],
   providers: [

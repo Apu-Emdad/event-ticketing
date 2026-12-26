@@ -18,7 +18,7 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Event Ticketing API')
-    .setDescription('Auth, users and roles, ready to build on.')
+    .setDescription('API for a live event ticketing platform.')
     .setVersion('0.0.1')
     .addBearerAuth()
     .addCookieAuth(REFRESH_COOKIE, { type: 'apiKey' }, REFRESH_COOKIE)

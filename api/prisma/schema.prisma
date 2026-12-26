@@ -7,13 +7,13 @@ datasource db {
   provider = "postgresql"
 }
 
+// all money columns are in poisha
 model Role {
-  id              BigInt   @id @default(autoincrement())
-  uid             String   @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name            String   @unique
-  rolePermissions Json?    @map("role_permissions")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id        BigInt   @id @default(autoincrement())
+  uid       String   @unique @default(nanoid(12)) @db.VarChar(12)
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   users User[]
 
@@ -21,44 +21,20 @@ model Role {
 }
 
 model User {
-  id              BigInt    @id @default(autoincrement())
-  uid             String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userName        String    @unique @map("user_name")
-  email           String    @unique
-  passwordHash    String    @map("password_hash")
-  roleId          BigInt    @map("role_id")
-  isActive        Boolean   @default(true) @map("is_active")
-  emailVerifiedAt DateTime? @map("email_verified_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  id           BigInt   @id @default(autoincrement())
+  uid          String   @unique @default(nanoid(12)) @db.VarChar(12)
+  userName     String   @unique @map("user_name")
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  roleId       BigInt   @map("role_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
-  roleInfo    Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  emailTokens EmailToken[]
-  events      Event[]
-  bookings    Booking[]
+  roleInfo Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  events   Event[]
+  bookings Booking[]
 
   @@map("users")
-}
-
-enum EmailTokenType {
-  VERIFY_EMAIL
-  RESET_PASSWORD
-}
-
-model EmailToken {
-  id        BigInt         @id @default(autoincrement())
-  uid       String         @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    BigInt         @map("user_id")
-  type      EmailTokenType
-  tokenHash String         @unique @map("token_hash")
-  expiresAt DateTime       @map("expires_at")
-  usedAt    DateTime?      @map("used_at")
-  createdAt DateTime       @default(now()) @map("created_at")
-
-  userInfo User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, type])
-  @@map("email_tokens")
 }
 
 enum BookingStatus {
@@ -93,7 +69,7 @@ enum WebhookOutcome {
 
 model Venue {
   id        BigInt    @id @default(autoincrement())
-  uid       String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid       String    @unique @default(nanoid(12)) @db.VarChar(12)
   name      String    @unique
   sections  Section[]
   events    Event[]
@@ -104,18 +80,18 @@ model Venue {
 }
 
 model Section {
-  id          BigInt   @id @default(autoincrement())
-  uid         String   @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  venueId     BigInt   @map("venue_id")
-  code        String
-  name        String
-  pricePoisha Int      @map("price_poisha")
-  earlyBird   Boolean  @default(false) @map("early_bird")
-  sortOrder   Int      @map("sort_order")
-  venueInfo   Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  seats       Seat[]
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id        BigInt   @id @default(autoincrement())
+  uid       String   @unique @default(nanoid(12)) @db.VarChar(12)
+  venueId   BigInt   @map("venue_id")
+  code      String
+  name      String
+  price     Int
+  earlyBird Boolean  @default(false) @map("early_bird")
+  sortOrder Int      @map("sort_order")
+  venueInfo Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  seats     Seat[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([venueId, code])
   @@map("sections")
@@ -123,7 +99,7 @@ model Section {
 
 model Seat {
   id           BigInt        @id @default(autoincrement())
-  uid          String        @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid          String        @unique @default(nanoid(12)) @db.VarChar(12)
   sectionId    BigInt        @map("section_id")
   row          String
   number       Int
@@ -138,30 +114,30 @@ model Seat {
 }
 
 model Event {
-  id                  BigInt       @id @default(autoincrement())
-  uid                 String       @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  venueId             BigInt       @map("venue_id")
-  organizerId         BigInt       @map("organizer_id")
-  name                String
-  startsAt            DateTime     @map("starts_at")
-  maxSeatsPerBooking  Int          @map("max_seats_per_booking")
-  holdMinutes         Int          @map("hold_minutes")
-  earlyBirdBps        Int          @map("early_bird_bps")
-  earlyBirdEndsAt     DateTime     @map("early_bird_ends_at")
-  groupBps            Int          @map("group_bps")
-  groupMinSeats       Int          @map("group_min_seats")
-  serviceFeeBps       Int          @map("service_fee_bps")
-  serviceFeeMinPoisha Int          @map("service_fee_min_poisha")
-  serviceFeeMaxPoisha Int          @map("service_fee_max_poisha")
-  vatBps              Int          @map("vat_bps")
-  venueInfo           Venue        @relation(fields: [venueId], references: [id], onDelete: Restrict)
-  organizerInfo       User         @relation(fields: [organizerId], references: [id], onDelete: Restrict)
-  coupons             Coupon[]
-  refundTiers         RefundTier[]
-  bookings            Booking[]
-  seatClaims          SeatClaim[]
-  createdAt           DateTime     @default(now()) @map("created_at")
-  updatedAt           DateTime     @updatedAt @map("updated_at")
+  id                 BigInt       @id @default(autoincrement())
+  uid                String       @unique @default(nanoid(12)) @db.VarChar(12)
+  venueId            BigInt       @map("venue_id")
+  organizerId        BigInt       @map("organizer_id")
+  name               String
+  startsAt           DateTime     @map("starts_at")
+  maxSeatsPerBooking Int          @map("max_seats_per_booking")
+  holdMinutes        Int          @map("hold_minutes")
+  earlyBirdBps       Int          @map("early_bird_bps")
+  earlyBirdEndsAt    DateTime     @map("early_bird_ends_at")
+  groupBps           Int          @map("group_bps")
+  groupMinSeats      Int          @map("group_min_seats")
+  serviceFeeBps      Int          @map("service_fee_bps")
+  serviceFeeMin      Int          @map("service_fee_min")
+  serviceFeeMax      Int          @map("service_fee_max")
+  vatBps             Int          @map("vat_bps")
+  venueInfo          Venue        @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  organizerInfo      User         @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  coupons            Coupon[]
+  refundTiers        RefundTier[]
+  bookings           Booking[]
+  seatClaims         SeatClaim[]
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
 
   @@unique([venueId, startsAt])
   @@index([organizerId])
@@ -169,17 +145,17 @@ model Event {
 }
 
 model Coupon {
-  id                BigInt   @id @default(autoincrement())
-  uid               String   @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  eventId           BigInt   @map("event_id")
-  code              String
-  percentBps        Int      @map("percent_bps")
-  capPoisha         Int      @map("cap_poisha")
-  minSubtotalPoisha Int      @map("min_subtotal_poisha")
-  endsAt            DateTime @map("ends_at")
-  eventInfo         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  id          BigInt   @id @default(autoincrement())
+  uid         String   @unique @default(nanoid(12)) @db.VarChar(12)
+  eventId     BigInt   @map("event_id")
+  code        String
+  percentBps  Int      @map("percent_bps")
+  cap         Int
+  minSubtotal Int      @map("min_subtotal")
+  endsAt      DateTime @map("ends_at")
+  eventInfo   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@unique([eventId, code])
   @@map("coupons")
@@ -187,7 +163,7 @@ model Coupon {
 
 model RefundTier {
   id             BigInt   @id @default(autoincrement())
-  uid            String   @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid            String   @unique @default(nanoid(12)) @db.VarChar(12)
   eventId        BigInt   @map("event_id")
   minHoursBefore Int      @map("min_hours_before")
   percentBps     Int      @map("percent_bps")
@@ -200,31 +176,30 @@ model RefundTier {
 }
 
 model Booking {
-  id               BigInt          @id @default(autoincrement())
-  uid              String          @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  eventId          BigInt          @map("event_id")
-  userId           BigInt          @map("user_id")
-  status           BookingStatus   @default(HELD)
-  idempotencyKey   String          @map("idempotency_key")
-  heldAt           DateTime        @map("held_at")
-  expiresAt        DateTime        @map("expires_at")
-  paidAt           DateTime?       @map("paid_at")
-  couponCode       String?         @map("coupon_code")
-  appliedDiscount  BookingDiscount @default(NONE) @map("applied_discount")
-  grossPoisha      Int             @map("gross_poisha")
-  earlyBirdPoisha  Int             @map("early_bird_poisha")
-  subtotalPoisha   Int             @map("subtotal_poisha")
-  discountPoisha   Int             @map("discount_poisha")
-  serviceFeePoisha Int             @map("service_fee_poisha")
-  vatPoisha        Int             @map("vat_poisha")
-  payablePoisha    Int             @map("payable_poisha")
-  eventInfo        Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  userInfo         User            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  seats            BookingSeat[]
-  seatClaims       SeatClaim[]
-  payments         Payment[]
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
+  id              BigInt          @id @default(autoincrement())
+  uid             String          @unique @default(nanoid(12)) @db.VarChar(12)
+  eventId         BigInt          @map("event_id")
+  userId          BigInt          @map("user_id")
+  status          BookingStatus   @default(HELD)
+  idempotencyKey  String          @map("idempotency_key")
+  heldAt          DateTime        @map("held_at")
+  expiresAt       DateTime        @map("expires_at")
+  paidAt          DateTime?       @map("paid_at")
+  couponCode      String?         @map("coupon_code")
+  appliedDiscount BookingDiscount @default(NONE) @map("applied_discount")
+  gross           Int
+  earlyBird       Int             @map("early_bird")
+  discount        Int
+  serviceFee      Int             @map("service_fee")
+  vat             Int
+  payable         Int
+  eventInfo       Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  userInfo        User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  seats           BookingSeat[]
+  seatClaims      SeatClaim[]
+  payments        Payment[]
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
 
   @@unique([userId, idempotencyKey])
   @@index([eventId, paidAt])
@@ -233,19 +208,20 @@ model Booking {
 }
 
 model BookingSeat {
-  id           BigInt    @id @default(autoincrement())
-  uid          String    @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  bookingId    BigInt    @map("booking_id")
-  seatId       BigInt    @map("seat_id")
-  pricePoisha  Int       @map("price_poisha")
-  netPoisha    Int       @map("net_poisha")
-  cancelledAt  DateTime? @map("cancelled_at")
-  refundPoisha Int?      @map("refund_poisha")
-  bookingInfo  Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  seatInfo     Seat      @relation(fields: [seatId], references: [id], onDelete: Restrict)
-  ticketInfo   Ticket?
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  id          BigInt    @id @default(autoincrement())
+  uid         String    @unique @default(nanoid(12)) @db.VarChar(12)
+  bookingId   BigInt    @map("booking_id")
+  seatId      BigInt    @map("seat_id")
+  price       Int
+  earlyBird   Int       @map("early_bird")
+  net         Int
+  cancelledAt DateTime? @map("cancelled_at")
+  refund      Int?
+  bookingInfo Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seatInfo    Seat      @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  ticketInfo  Ticket?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@unique([bookingId, seatId])
   @@index([seatId])
@@ -268,15 +244,15 @@ model SeatClaim {
 }
 
 model Payment {
-  id           BigInt        @id @default(autoincrement())
-  uid          String        @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  bookingId    BigInt        @map("booking_id")
-  paymentRef   String        @unique @map("payment_ref")
-  amountPoisha Int           @map("amount_poisha")
-  status       PaymentStatus @default(PENDING)
-  bookingInfo  Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  updatedAt    DateTime      @updatedAt @map("updated_at")
+  id          BigInt        @id @default(autoincrement())
+  uid         String        @unique @default(nanoid(12)) @db.VarChar(12)
+  bookingId   BigInt        @map("booking_id")
+  paymentRef  String        @unique @map("payment_ref")
+  amount      Int
+  status      PaymentStatus @default(PENDING)
+  bookingInfo Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
 
   @@index([bookingId])
   @@map("payments")
@@ -284,7 +260,7 @@ model Payment {
 
 model WebhookEvent {
   id             BigInt         @id @default(autoincrement())
-  uid            String         @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid            String         @unique @default(nanoid(12)) @db.VarChar(12)
   gatewayEventId String?        @map("gateway_event_id")
   type           String?
   paymentRef     String?        @map("payment_ref")
@@ -298,7 +274,7 @@ model WebhookEvent {
 
 model Ticket {
   id              BigInt      @id @default(autoincrement())
-  uid             String      @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uid             String      @unique @default(nanoid(12)) @db.VarChar(12)
   bookingSeatId   BigInt      @unique @map("booking_seat_id")
   bookingSeatInfo BookingSeat @relation(fields: [bookingSeatId], references: [id], onDelete: Cascade)
   createdAt       DateTime    @default(now()) @map("created_at")

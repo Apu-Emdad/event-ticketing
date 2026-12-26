@@ -1,7 +1,6 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -43,12 +42,11 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.prisma.user.findUnique({
       where: { uid: payload.sub },
-      select: { isActive: true },
+      select: { id: true },
     });
-    if (!user || !user.isActive) {
+    if (!user) {
       if (isPublic) return true;
-      if (!user) throw new UnauthorizedException('User no longer exists');
-      throw new ForbiddenException('Account is disabled');
+      throw new UnauthorizedException('User no longer exists');
     }
 
     request.user = {
