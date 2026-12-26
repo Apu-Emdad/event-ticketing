@@ -11,16 +11,14 @@ export class LoginDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
-  @IsString({ message: 'Username or email must be a string' })
-  @IsNotEmpty({ message: 'Username or email is required' })
-  @MaxLength(254, {
-    message: 'Username or email must be at most 254 characters',
-  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(254)
   userNameOrEmail: string;
 
   @ApiProperty({ example: '12345678' })
-  @IsString({ message: 'Password must be a string' })
-  @IsNotEmpty({ message: 'Password is required' })
-  @MaxLength(128, { message: 'Password must be at most 128 characters' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
   password: string;
 }
