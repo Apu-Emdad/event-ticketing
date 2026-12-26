@@ -85,7 +85,7 @@ export const SelectionPanel = ({
             {formatBdt(total)}
           </Text>
         </Group>
-        <div role="alert">
+        <Box role="alert">
           {messages.map((message) => (
             <Alert
               key={message}
@@ -98,7 +98,7 @@ export const SelectionPanel = ({
               {message}
             </Alert>
           ))}
-        </div>
+        </Box>
         <Button
           size="md"
           fullWidth

@@ -1,4 +1,4 @@
-import { Alert, Grid, Paper, Skeleton } from '@mantine/core';
+import { Alert, Box, Grid, Paper, Skeleton } from '@mantine/core';
 import { nanoid } from '@reduxjs/toolkit';
 import { IconPlugConnectedX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
@@ -19,10 +19,10 @@ export const SeatMapPage = () => {
 
   if (isPending) {
     return (
-      <div role="status" aria-label="Loading seats">
+      <Box role="status" aria-label="Loading seats">
         <Skeleton h={150} radius="lg" mb="md" />
         <Skeleton h={420} radius="lg" />
-      </div>
+      </Box>
     );
   }
   if (isError && !data) {

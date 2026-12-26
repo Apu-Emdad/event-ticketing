@@ -1,6 +1,7 @@
 import {
   Badge,
   createTheme,
+  Input,
   type CSSVariablesResolver,
   type MantineColorsTuple,
 } from '@mantine/core';
@@ -31,6 +32,12 @@ export const theme = createTheme({
   radius: { md: '8px', lg: '12px' },
   components: {
     Badge: Badge.extend({ styles: { root: { textTransform: 'none' } } }),
+    // 3:1 contrast on field borders
+    Input: Input.extend({
+      styles: (_theme, props) => ({
+        wrapper: props.error ? {} : { '--input-bd': 'var(--app-field)' },
+      }),
+    }),
   },
 });
 

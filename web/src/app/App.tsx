@@ -1,3 +1,4 @@
+import { Box } from '@mantine/core';
 import { Provider } from 'react-redux';
 import { RouterProvider } from 'react-router';
 import { PersistGate } from 'redux-persist/integration/react';
@@ -20,7 +21,9 @@ export const App = () => {
       <PersistGate persistor={persistor} onBeforeLift={restoreSession}>
         <QueryProvider>
           <ThemeProvider>
-            <RouterProvider router={router} />
+            <Box bg="var(--app-bg)" mih="100dvh">
+              <RouterProvider router={router} />
+            </Box>
           </ThemeProvider>
         </QueryProvider>
       </PersistGate>
