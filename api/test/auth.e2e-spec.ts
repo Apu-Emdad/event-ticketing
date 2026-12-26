@@ -84,7 +84,7 @@ describe('Auth (e2e)', () => {
     expect(res.body.status).toBe(400);
     expect(res.body.message).toBe('Validation failed');
     expect(res.body.data).toEqual(
-      expect.arrayContaining(['Username or email is required']),
+      expect.arrayContaining(['userNameOrEmail should not be empty']),
     );
   });
 

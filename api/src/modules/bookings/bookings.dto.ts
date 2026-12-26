@@ -6,15 +6,15 @@ export class BookingsQueryDto {
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Page must be a whole number' })
-  @Min(1, { message: 'Page must be at least 1' })
+  @IsInt()
+  @Min(1)
   page?: number;
 
   @ApiPropertyOptional({ default: 10 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Page size must be a whole number' })
-  @Min(1, { message: 'Page size must be at least 1' })
-  @Max(100, { message: 'Page size must be at most 100' })
+  @IsInt()
+  @Min(1)
+  @Max(100)
   pageSize?: number;
 }

@@ -32,7 +32,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const status = exception.getStatus();
     const body = exception.getResponse() as
-      string | { message?: unknown; error?: string };
+      string | { message?: unknown; error?: string; data?: unknown };
     const bodyMessage = typeof body === 'string' ? body : body.message;
 
     const result: Result = {
@@ -50,6 +50,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       context,
     };
     if (Array.isArray(bodyMessage)) result.data = bodyMessage;
+    if (typeof body !== 'string' && body.data) result.data = body.data;
 
     res.status(status).json(result);
   }

@@ -1,183 +1,120 @@
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 
-export interface PricedSeat {
-  label: string;
-  row: string;
-  number: number;
-  sectionCode: string;
-  price: number;
+export interface PricingSeat {
+  id: bigint;
+  sectionInfo: { price: number; earlyBird: boolean };
 }
 
-export interface EarlyBirdRule {
-  percentBps: number;
-  sectionCodes: string[];
-  before: Dayjs;
-}
-
-export interface GroupRule {
-  percentBps: number;
-  minSeats: number;
-}
-
-export interface CouponRule {
-  code: string;
-  percentBps: number;
-  cap: number;
-  minSubtotal: number;
-  before: Dayjs;
-}
-
-export interface Promotions {
-  earlyBird?: EarlyBirdRule;
-  group?: GroupRule;
-  coupons: CouponRule[];
-}
-
-export interface FeeConfig {
+export interface PricingEvent {
+  earlyBirdBps: number;
+  earlyBirdEndsAt: Date;
+  groupBps: number;
+  groupMinSeats: number;
   serviceFeeBps: number;
   serviceFeeMin: number;
   serviceFeeMax: number;
   vatBps: number;
+  coupons: {
+    code: string;
+    percentBps: number;
+    cap: number;
+    minSubtotal: number;
+    endsAt: Date;
+  }[];
 }
 
-export type AppliedDiscount = 'NONE' | 'GROUP' | 'COUPON';
+// rounds half-up to the nearest poisha, 10000 bps is 100%
+export const percentHalfUp = (amount: number, bps: number) =>
+  Math.round((amount * bps) / 10_000);
 
-export interface PriceBreakdown {
-  gross: number;
-  earlyBird: number;
-  subtotal: number;
-  discount: number;
-  appliedDiscount: AppliedDiscount;
-  serviceFee: number;
-  vat: number;
-  total: number;
-  payable: number;
-  seats: SeatNetPrice[];
-}
+// splits the discount by seat price; leftover poisha go to the largest remainders
+const splitDiscount = (
+  discount: number,
+  prices: number[],
+  subtotal: number,
+) => {
+  if (discount === 0) return prices.map(() => 0);
 
-export interface SeatNetPrice {
-  label: string;
-  afterEarlyBird: number;
-  net: number;
-}
+  const shares = prices.map((p) => Math.floor((discount * p) / subtotal));
+  const leftover = discount - shares.reduce((sum, s) => sum + s, 0);
 
-const BPS = 10_000;
-const POISHA_PER_BDT = 100;
+  prices
+    .map((p, index) => ({ index, remainder: (discount * p) % subtotal }))
+    .sort((a, b) => b.remainder - a.remainder)
+    .slice(0, leftover)
+    .forEach(({ index }) => (shares[index] += 1));
 
-// rounds half-up to the nearest poisha
-export const percentHalfUp = (amount: number, bps: number): number =>
-  Math.floor((amount * bps + BPS / 2) / BPS);
-
-export const roundToWholeBdt = (poisha: number): number =>
-  Math.floor((poisha + POISHA_PER_BDT / 2) / POISHA_PER_BDT) * POISHA_PER_BDT;
-
-export const compareSeats = (a: PricedSeat, b: PricedSeat): number =>
-  a.row === b.row ? a.number - b.number : a.row < b.row ? -1 : 1;
-
-// shares add up to exactly `total`
-export const allocateProportionally = (total: number, weights: number[]): number[] => {
-  const weightSum = weights.reduce((sum, w) => sum + w, 0);
-  if (weightSum === 0) return weights.map(() => 0);
-
-  const total_ = BigInt(total);
-  const sum_ = BigInt(weightSum);
-  const shares = weights.map((w) => Number((total_ * BigInt(w)) / sum_));
-  const remainders = weights.map((w) => (total_ * BigInt(w)) % sum_);
-
-  let leftover = total - shares.reduce((sum, s) => sum + s, 0);
-  const order = weights
-    .map((_, index) => index)
-    .sort((a, b) => {
-      if (remainders[a] === remainders[b]) return a - b;
-      return remainders[a] > remainders[b] ? -1 : 1;
-    });
-
-  for (const index of order) {
-    if (leftover <= 0) break;
-    shares[index] += 1;
-    leftover -= 1;
-  }
   return shares;
 };
 
 export const priceBooking = (
-  seats: PricedSeat[],
-  promotions: Promotions,
-  couponCode: string | null,
-  at: Dayjs,
-  fees: FeeConfig,
-): PriceBreakdown => {
-  const ordered = [...seats].sort(compareSeats);
+  seats: PricingSeat[],
+  event: PricingEvent,
+  couponCode: string | undefined,
+  at: Dayjs = dayjs(),
+) => {
+  const earlyActive = at.isBefore(event.earlyBirdEndsAt);
+  const earlyBirds = seats.map(({ sectionInfo }) =>
+    earlyActive && sectionInfo.earlyBird
+      ? percentHalfUp(sectionInfo.price, event.earlyBirdBps)
+      : 0,
+  );
 
-  const gross = ordered.reduce((sum, s) => sum + s.price, 0);
+  const gross = seats.reduce((sum, s) => sum + s.sectionInfo.price, 0);
+  const earlyBird = earlyBirds.reduce((sum, e) => sum + e, 0);
+  const subtotal = gross - earlyBird;
 
-  const early = promotions.earlyBird;
-  const earlyActive = !!early && at.isBefore(early.before);
-  const afterEarly = ordered.map((seat) => {
-    const off =
-      earlyActive && early.sectionCodes.includes(seat.sectionCode)
-        ? percentHalfUp(seat.price, early.percentBps)
-        : 0;
-    return seat.price - off;
-  });
-  const subtotal = afterEarly.reduce((sum, p) => sum + p, 0);
-  const earlyBird = gross - subtotal;
-
-  // only the larger discount; a tie goes to group
-  const group = promotions.group;
   const groupDiscount =
-    group && ordered.length >= group.minSeats ? percentHalfUp(subtotal, group.percentBps) : 0;
+    seats.length >= event.groupMinSeats
+      ? percentHalfUp(subtotal, event.groupBps)
+      : 0;
 
-  const coupon = couponCode
-    ? promotions.coupons.find((c) => c.code.toUpperCase() === couponCode.toUpperCase())
-    : undefined;
-  const couponEligible =
-    !!coupon &&
-    subtotal >= coupon.minSubtotal &&
-    at.isBefore(coupon.before);
-  const couponDiscount = couponEligible
+  const coupon = event.coupons.find(
+    (c) =>
+      c.code.toUpperCase() === couponCode?.toUpperCase() &&
+      subtotal >= c.minSubtotal &&
+      at.isBefore(c.endsAt),
+  );
+  const couponDiscount = coupon
     ? Math.min(percentHalfUp(subtotal, coupon.percentBps), coupon.cap)
     : 0;
 
-  let discount = 0;
-  let appliedDiscount: AppliedDiscount = 'NONE';
-  if (groupDiscount > 0 && groupDiscount >= couponDiscount) {
-    discount = groupDiscount;
-    appliedDiscount = 'GROUP';
-  } else if (couponDiscount > 0) {
-    discount = couponDiscount;
-    appliedDiscount = 'COUPON';
-  }
+  // only the larger discount; a tie goes to group
+  const discount = Math.max(groupDiscount, couponDiscount);
+  let appliedDiscount: 'NONE' | 'GROUP' | 'COUPON' = 'NONE';
+  if (couponDiscount > groupDiscount) appliedDiscount = 'COUPON';
+  else if (groupDiscount > 0) appliedDiscount = 'GROUP';
 
   const afterDiscount = subtotal - discount;
   const serviceFee = Math.min(
-    Math.max(percentHalfUp(afterDiscount, fees.serviceFeeBps), fees.serviceFeeMin),
-    fees.serviceFeeMax,
+    Math.max(
+      percentHalfUp(afterDiscount, event.serviceFeeBps),
+      event.serviceFeeMin,
+    ),
+    event.serviceFeeMax,
   );
+  const vat = percentHalfUp(afterDiscount + serviceFee, event.vatBps);
 
-  const vat = percentHalfUp(afterDiscount + serviceFee, fees.vatBps);
+  // whole BDT
+  const payable = Math.round((afterDiscount + serviceFee + vat) / 100) * 100;
 
-  const total = afterDiscount + serviceFee + vat;
-  const payable = roundToWholeBdt(total);
-
-  const shares = allocateProportionally(discount, afterEarly);
-  const seatPrices: SeatNetPrice[] = ordered.map((seat, index) => ({
-    label: seat.label,
-    afterEarlyBird: afterEarly[index],
-    net: afterEarly[index] - shares[index],
-  }));
+  const seatPrices = seats.map((s, i) => s.sectionInfo.price - earlyBirds[i]);
+  const shares = splitDiscount(discount, seatPrices, subtotal);
 
   return {
     gross,
     earlyBird,
-    subtotal,
     discount,
     appliedDiscount,
     serviceFee,
     vat,
-    total,
     payable,
-    seats: seatPrices,
+    seats: seats.map((seat, i) => ({
+      seatId: seat.id,
+      price: seat.sectionInfo.price,
+      earlyBird: earlyBirds[i],
+      net: seatPrices[i] - shares[i],
+    })),
   };
 };
 
@@ -186,12 +123,12 @@ export interface RefundTier {
   percentBps: number;
 }
 
-// below all tiers the refund is 0
-export const refundPercentBps = (tiers: RefundTier[], eventStart: Dayjs, at: Dayjs): number => {
+// tiers must be ordered from most hours to least; below all tiers the refund is 0
+export const refundPercentBps = (
+  tiers: RefundTier[],
+  eventStart: Dayjs,
+  at: Dayjs,
+) => {
   const hoursLeft = eventStart.diff(at, 'hour', true);
-  const sorted = [...tiers].sort((a, b) => b.minHoursBefore - a.minHoursBefore);
-  const tier = sorted.find((t) => hoursLeft >= t.minHoursBefore);
-  return tier ? tier.percentBps : 0;
+  return tiers.find((t) => hoursLeft >= t.minHoursBefore)?.percentBps ?? 0;
 };
-
-export const refundSeat = (net: number, bps: number): number => percentHalfUp(net, bps);
