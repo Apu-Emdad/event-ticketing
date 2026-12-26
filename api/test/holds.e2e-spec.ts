@@ -10,6 +10,13 @@ import { RedisService } from '../src/infra/redis/redis.service.js';
 import { FakeRedis } from './fakes/fake-redis.js';
 
 const labels = ['A-1', 'A-2', 'A-3', 'A-4', 'A-5', 'A-6', 'A-7'];
+const seats = labels.map((uid, i) => ({
+  id: BigInt(i + 1),
+  uid,
+  row: 'A',
+  number: i + 1,
+  claims: [],
+}));
 
 describe('POST /holds (e2e)', () => {
   let app: NestExpressApplication;
@@ -24,9 +31,11 @@ describe('POST /holds (e2e)', () => {
         event: {
           findUnique: async () => ({ venueId: 1n, maxSeatsPerBooking: 6 }),
         },
-        seat: {
-          findMany: async () =>
-            labels.map((uid, i) => ({ uid, row: 'A', number: i + 1 })),
+        booking: { findFirst: async () => null },
+        seat: { findMany: async () => seats },
+        $queryRaw: async () => [],
+        $transaction(run: (tx: unknown) => unknown) {
+          return run(this);
         },
       })
       .overrideProvider(RedisService)

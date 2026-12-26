@@ -8,6 +8,7 @@ import {
 import dayjs from 'dayjs';
 import { BOOKING_SELECT } from '../../common/constants/prisma-select.js';
 import type { Result } from '../../common/interfaces/result.interface.js';
+import { BookingStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { RateLimitService } from '../../infra/redis/rate-limit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -67,29 +68,11 @@ export class HoldsService {
       throw new BadRequestException('Some seats do not belong to this event');
     }
 
-    // 4. checking the seat limit
-    if (seats.length > event.maxSeatsPerBooking) {
-      const message = `You can hold at most ${event.maxSeatsPerBooking} seats`;
-      throw new BadRequestException({
-        message,
-        data: [
-          {
-            rule: 'MAX_SEATS',
-            seats: seats.map((seat) => ({
-              uid: seat.uid,
-              label: `${seat.row}-${seat.number}`,
-            })),
-            message,
-          },
-        ],
-      });
-    }
-
     const seatIds = seats.map((seat) => seat.id);
 
     const booking = await this.prisma.$transaction(
       async (tx) => {
-        // 5. a double click waits here, then gets the first hold back
+        // 4. a double click waits here, then gets the first hold back
         await tx.$queryRaw`
           SELECT id FROM users WHERE uid = ${authUser.uid} FOR UPDATE`;
 
@@ -100,8 +83,8 @@ export class HoldsService {
 
         if (existing) return existing;
 
-        // 6. locking the whole rows, always in id order, so there is no deadlock
-        await tx.$queryRaw`
+        // 5. locking the whole rows, always in id order, so there is no deadlock
+        const lockedSeats = await tx.$queryRaw<{ id: bigint }[]>`
           SELECT id FROM seats
           WHERE (section_id, "row") IN (
             SELECT section_id, "row" FROM seats
@@ -113,39 +96,89 @@ export class HoldsService {
         // the time is read after the wait for the locks
         const now = dayjs();
 
-        // 7. finding seats that are sold or in an active hold
-        const taken = await tx.seatClaim.findMany({
-          where: {
-            eventId: event.id,
-            seatId: { in: seatIds },
-            bookingInfo: {
-              OR: [
-                { status: 'PAID' },
-                { status: 'HELD', expiresAt: { gt: now.toDate() } },
-              ],
-            },
+        // 6. loading the rows; a claim is active if it is sold or still held
+        const activeClaim = {
+          eventId: event.id,
+          bookingInfo: {
+            OR: [
+              { status: BookingStatus.PAID },
+              { status: BookingStatus.HELD, expiresAt: { gt: now.toDate() } },
+            ],
           },
-          select: {
-            seatInfo: { select: { uid: true, row: true, number: true } },
-          },
-          orderBy: { seatId: 'asc' },
+        };
+        const rowSeats = await tx.seat.findMany({
+          where: { id: { in: lockedSeats.map((seat) => seat.id) } },
+          include: { claims: { where: activeClaim } },
+          orderBy: [{ row: 'asc' }, { number: 'asc' }],
         });
 
-        if (taken.length) {
-          const message = 'Some seats are already taken';
-          throw new ConflictException({
-            message,
-            data: [
-              {
-                rule: 'SEAT_TAKEN',
-                seats: taken.map(({ seatInfo }) => ({
-                  uid: seatInfo.uid,
-                  label: `${seatInfo.row}-${seatInfo.number}`,
-                })),
-                message,
-              },
-            ],
+        // 7. checking all rules together
+        const taken = rowSeats.filter(
+          (seat) => seatIds.includes(seat.id) && seat.claims.length,
+        );
+
+        // free seats that are alone only because of this selection
+        let lonely = rowSeats.filter((seat) => {
+          if (seatIds.includes(seat.id) || seat.claims.length) return false;
+
+          const neighbours = rowSeats.filter(
+            (other) =>
+              other.sectionId === seat.sectionId &&
+              other.row === seat.row &&
+              Math.abs(other.number - seat.number) === 1,
+          );
+          const wasAlone = neighbours.every((other) => other.claims.length);
+          const isAlone = neighbours.every(
+            (other) => other.claims.length || seatIds.includes(other.id),
+          );
+          return isAlone && !wasAlone;
+        });
+
+        // one of the last two free seats of the event can be booked alone
+        if (lonely.length) {
+          const freeSeats = await tx.seat.count({
+            where: {
+              sectionInfo: { venueId: event.venueId },
+              claims: { none: activeClaim },
+            },
           });
+          if (freeSeats === 2) lonely = [];
+        }
+
+        const violations = [
+          {
+            rule: 'SEAT_TAKEN',
+            seats: taken,
+            message: 'Some seats are already taken',
+          },
+          {
+            rule: 'MAX_SEATS',
+            seats: seats.length > event.maxSeatsPerBooking ? seats : [],
+            message: `You can hold at most ${event.maxSeatsPerBooking} seats`,
+          },
+          {
+            rule: 'LONELY_SEAT',
+            seats: lonely,
+            message: 'Your selection leaves a single free seat alone',
+          },
+        ]
+          .filter((violation) => violation.seats.length)
+          .map((violation) => ({
+            ...violation,
+            seats: violation.seats.map((seat) => ({
+              uid: seat.uid,
+              label: `${seat.row}-${seat.number}`,
+            })),
+          }));
+
+        if (violations.length) {
+          const body = {
+            message: 'These seats can not be held',
+            data: violations,
+          };
+          throw taken.length
+            ? new ConflictException(body)
+            : new BadRequestException(body);
         }
 
         // 8. removing what expired holds left on these seats
