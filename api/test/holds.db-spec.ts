@@ -60,10 +60,9 @@ describe('Seat holds on real PostgreSQL', () => {
             earlyBird: true,
             sortOrder: 0,
             seats: {
-              create: Array.from({ length: 12 }, (_, i) => ({
-                row: 'C',
-                number: i + 1,
-              })),
+              create: ['C', 'D', 'E', 'F'].flatMap((row) =>
+                Array.from({ length: 12 }, (_, i) => ({ row, number: i + 1 })),
+              ),
             },
           },
         },
@@ -122,6 +121,45 @@ describe('Seat holds on real PostgreSQL', () => {
       customers[customer],
     );
 
+  const sell = async (labels: string[]) => {
+    const seats = await prisma.seat.findMany({
+      where: { uid: { in: labels.map((label) => seatUids[label]) } },
+    });
+    await prisma.booking.create({
+      data: {
+        eventInfo: { connect: { id: eventId } },
+        userInfo: { connect: { uid: customers[0].uid } },
+        status: 'PAID',
+        idempotencyKey: randomUUID(),
+        heldAt: dayjs().toDate(),
+        expiresAt: dayjs().toDate(),
+        gross: 0,
+        earlyBird: 0,
+        discount: 0,
+        serviceFee: 0,
+        vat: 0,
+        payable: 0,
+        seatClaims: {
+          createMany: {
+            data: seats.map((seat) => ({ eventId, seatId: seat.id })),
+          },
+        },
+      },
+    });
+  };
+
+  const lonely = (...labels: string[]) => ({
+    status: 400,
+    response: {
+      data: [
+        {
+          rule: 'LONELY_SEAT',
+          seats: labels.map((label) => ({ uid: seatUids[label], label })),
+        },
+      ],
+    },
+  });
+
   // anything except a 409 fails the test, also a deadlock
   const takenSeats = (results: PromiseSettledResult<unknown>[]) =>
     results
@@ -134,6 +172,50 @@ describe('Seat holds on real PostgreSQL', () => {
         };
         return data[0].seats.map((seat) => seat.label);
       });
+
+  it('TC-02: blocks leaving C-5 alone, allows C-5 and C-6', async () => {
+    await sell(['C-1', 'C-2', 'C-3', 'C-4']);
+    await expect(hold(1, ['C-6', 'C-7'])).rejects.toMatchObject(lonely('C-5'));
+    await expect(hold(1, ['C-5', 'C-6'])).resolves.toMatchObject({
+      status: 201,
+    });
+  });
+
+  it('TC-03: lists both lonely seats', async () => {
+    await expect(hold(0, ['D-2', 'D-3', 'D-5'])).rejects.toMatchObject(
+      lonely('D-1', 'D-4'),
+    );
+  });
+
+  it('TC-04: a seat that was already alone can be booked', async () => {
+    await sell(['F-1', 'F-3']);
+    await expect(hold(1, ['F-2'])).resolves.toMatchObject({ status: 201 });
+  });
+
+  it('D2: allows one of the last two free seats of the event', async () => {
+    const others = Object.keys(seatUids).filter(
+      (label) => !['C-11', 'C-12', 'F-12'].includes(label),
+    );
+    await sell(others);
+    await expect(hold(1, ['C-11'])).rejects.toMatchObject(lonely('C-12'));
+
+    await sell(['F-12']);
+    await expect(hold(1, ['C-11'])).resolves.toMatchObject({ status: 201 });
+  });
+
+  it('TC-06: two valid holds never leave E-3 alone', async () => {
+    for (let round = 0; round < 20; round++) {
+      const results = await Promise.allSettled([
+        hold(round * 2, ['E-1', 'E-2']),
+        hold(round * 2 + 1, ['E-4', 'E-5']),
+      ]);
+
+      const failed = results.filter((result) => result.status === 'rejected');
+      expect(failed).toHaveLength(1);
+      expect(failed[0].reason).toMatchObject(lonely('E-3'));
+      await prisma.booking.deleteMany({ where: { eventId } });
+    }
+  });
 
   it('TC-05: 50 parallel customers, exactly one hold', async () => {
     const results = await Promise.allSettled(

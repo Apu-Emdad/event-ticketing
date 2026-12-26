@@ -35,30 +35,36 @@ const event = {
 const GOLD = { code: 'GOLD', price: 225_000, earlyBird: true };
 const SILVER = { code: 'SILVER', price: 127_500, earlyBird: true };
 
-const seat = (id: number, label: string, sectionInfo: typeof GOLD) => {
-  const [row, number] = label.split('-');
-  return {
-    id: BigInt(id),
-    uid: label,
+const rowOf = (
+  row: string,
+  length: number,
+  firstId: number,
+  sectionId: bigint,
+  sectionInfo: typeof GOLD,
+) =>
+  Array.from({ length }, (_, i) => ({
+    id: BigInt(firstId + i),
+    uid: `${row}-${i + 1}`,
     row,
-    number: Number(number),
+    number: i + 1,
+    sectionId,
     sectionInfo,
-  };
-};
+  }));
 
-const X = [
-  seat(1, 'C-1', GOLD),
-  seat(2, 'C-2', GOLD),
-  seat(3, 'G-1', SILVER),
-  seat(4, 'G-2', SILVER),
-  seat(5, 'G-3', SILVER),
+const HALL = [
+  ...rowOf('C', 12, 1, 1n, GOLD),
+  ...rowOf('D', 12, 13, 1n, GOLD),
+  ...rowOf('G', 15, 25, 2n, SILVER),
 ];
+
+const X = ['C-1', 'C-2', 'G-1', 'G-2', 'G-3'];
 
 describe('HoldsService', () => {
   const tx = {
     $queryRaw: vi.fn(),
     booking: { findFirst: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
-    seatClaim: { findMany: vi.fn(), deleteMany: vi.fn() },
+    seat: { findMany: vi.fn(), count: vi.fn() },
+    seatClaim: { deleteMany: vi.fn() },
   };
   const prisma = {
     event: { findUnique: vi.fn() },
@@ -73,10 +79,14 @@ describe('HoldsService', () => {
     vi.setSystemTime('2026-12-31T23:59:59+06:00');
 
     prisma.event.findUnique.mockResolvedValue(event);
-    prisma.seat.findMany.mockResolvedValue(X);
+    prisma.seat.findMany.mockImplementation(({ where }) =>
+      HALL.filter((seat) => where.uid.in.includes(seat.uid)),
+    );
+    tx.$queryRaw.mockResolvedValue([]);
+    tx.seat.count.mockResolvedValue(30);
+    sell();
     tx.booking.findFirst.mockResolvedValue(null);
     tx.booking.create.mockResolvedValue({ uid: 'booking-a' });
-    tx.seatClaim.findMany.mockResolvedValue([]);
 
     holdsService = new HoldsService(
       prisma as unknown as PrismaService,
@@ -88,15 +98,28 @@ describe('HoldsService', () => {
     vi.useRealTimers();
   });
 
-  const hold = (couponCode?: string) =>
+  const sell = (...sold: string[]) =>
+    tx.seat.findMany.mockResolvedValue(
+      HALL.map((seat) => ({
+        ...seat,
+        claims: sold.includes(seat.uid) ? [{ seatId: seat.id }] : [],
+      })),
+    );
+
+  const hold = (seatUids = X, couponCode?: string) =>
     holdsService.createHold(
-      { eventUid: event.uid, seatUids: X.map((s) => s.uid), couponCode },
+      { eventUid: event.uid, seatUids, couponCode },
       'key-1',
       customer,
     );
 
+  const violation = (rule: string, ...labels: string[]) => ({
+    rule,
+    seats: labels.map((label) => ({ uid: label, label })),
+  });
+
   it('saves the TC-08 price, the 8 minute limit and one claim per seat', async () => {
-    const result = await hold('STAGE15');
+    const result = await hold(X, 'STAGE15');
 
     expect(result).toMatchObject({ status: 201, data: { uid: 'booking-a' } });
     const { data } = tx.booking.create.mock.calls[0][0];
@@ -114,21 +137,19 @@ describe('HoldsService', () => {
     expect(data.seats.createMany.data).toMatchObject([
       { seatId: 1n, price: 225_000, earlyBird: 27_000, net: 181_783 },
       { seatId: 2n, price: 225_000, earlyBird: 27_000, net: 181_784 },
-      { seatId: 3n, price: 127_500, earlyBird: 15_300, net: 103_011 },
-      { seatId: 4n, price: 127_500, earlyBird: 15_300, net: 103_011 },
-      { seatId: 5n, price: 127_500, earlyBird: 15_300, net: 103_011 },
+      { seatId: 25n, price: 127_500, earlyBird: 15_300, net: 103_011 },
+      { seatId: 26n, price: 127_500, earlyBird: 15_300, net: 103_011 },
+      { seatId: 27n, price: 127_500, earlyBird: 15_300, net: 103_011 },
     ]);
     expect(data.seatClaims.createMany.data).toHaveLength(5);
   });
 
   it('answers 409 with the taken seats and saves nothing', async () => {
-    tx.seatClaim.findMany.mockResolvedValue([{ seatInfo: X[0] }]);
+    sell('C-1');
 
     await expect(hold()).rejects.toMatchObject({
       status: 409,
-      response: {
-        data: [{ rule: 'SEAT_TAKEN', seats: [{ uid: 'C-1', label: 'C-1' }] }],
-      },
+      response: { data: [violation('SEAT_TAKEN', 'C-1')] },
     });
     expect(tx.booking.create).not.toHaveBeenCalled();
     expect(tx.seatClaim.deleteMany).not.toHaveBeenCalled();
@@ -153,9 +174,54 @@ describe('HoldsService', () => {
     });
   });
 
+  it('TC-02: blocks leaving C-5 alone, allows C-5 and C-6', async () => {
+    sell('C-1', 'C-2', 'C-3', 'C-4');
+
+    await expect(hold(['C-6', 'C-7'])).rejects.toMatchObject({
+      status: 400,
+      response: { data: [violation('LONELY_SEAT', 'C-5')] },
+    });
+    await expect(hold(['C-5', 'C-6'])).resolves.toMatchObject({ status: 201 });
+  });
+
+  it('TC-03: lists both lonely seats', async () => {
+    await expect(hold(['D-2', 'D-3', 'D-5'])).rejects.toMatchObject({
+      status: 400,
+      response: { data: [violation('LONELY_SEAT', 'D-1', 'D-4')] },
+    });
+  });
+
+  it('TC-04: a seat that was already alone can be booked', async () => {
+    sell('D-1', 'D-3');
+    await expect(hold(['D-2'])).resolves.toMatchObject({ status: 201 });
+  });
+
+  it('returns all violations at once', async () => {
+    sell('D-5');
+
+    const picked = ['D-2', 'D-3', 'D-5', 'D-6', 'D-7', 'D-8', 'D-9'];
+    await expect(hold(picked)).rejects.toMatchObject({
+      status: 409,
+      response: {
+        data: [
+          violation('SEAT_TAKEN', 'D-5'),
+          violation('MAX_SEATS', ...picked),
+          violation('LONELY_SEAT', 'D-1', 'D-4'),
+        ],
+      },
+    });
+  });
+
+  it('D2: allows one seat only if two free seats are left in the event', async () => {
+    tx.seat.count.mockResolvedValue(3);
+    await expect(hold(['D-2'])).rejects.toMatchObject({ status: 400 });
+
+    tx.seat.count.mockResolvedValue(2);
+    await expect(hold(['D-2'])).resolves.toMatchObject({ status: 201 });
+  });
+
   it('rejects seats of another venue', async () => {
-    prisma.seat.findMany.mockResolvedValue(X.slice(1));
-    await expect(hold()).rejects.toMatchObject({ status: 400 });
+    await expect(hold(['C-1', 'Z-1'])).rejects.toMatchObject({ status: 400 });
   });
 
   it('limits holds per account', async () => {
