@@ -1,99 +1,18 @@
-.card {
-  min-width: 0;
-  background: var(--mantine-color-body);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 12px;
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--mantine-color-default-border);
-}
-
-.head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 13px;
-}
-
-.legend span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.legend .seat {
-  width: 24px;
-  height: 24px;
-}
-
-.body {
-  padding: 20px;
-}
-
 .stage {
   width: min(420px, 80%);
-  margin: 4px auto 28px;
-  padding: 7px;
-  color: var(--mantine-color-dimmed);
-  font-size: 13px;
-  font-weight: 500;
-  text-align: center;
   background: var(--app-off);
   border-radius: 6px 6px 50% 50% / 6px 6px 18px 18px;
-}
-
-.section {
-  margin-bottom: 24px;
-}
-
-.section h3 {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.section h3 span {
-  color: var(--mantine-color-dimmed);
-  font-weight: 400;
 }
 
 .scroll {
   overflow-x: auto;
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: safe center;
-  gap: 5px;
-  min-width: max-content;
-  padding: 3px;
-}
-
-.row b {
+.rowName {
   position: sticky;
   left: 0;
   z-index: 1;
   width: 20px;
-  color: var(--mantine-color-dimmed);
-  font-size: 13px;
-  font-weight: 500;
   background: var(--mantine-color-body);
 }
 
@@ -104,15 +23,11 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  padding: 0;
-  color: inherit;
-  font: inherit;
   font-size: 12px;
   font-weight: 500;
   background: var(--mantine-color-body);
   border: 1.5px solid var(--app-field);
   border-radius: 9px 9px 5px 5px;
-  cursor: pointer;
 }
 
 .seat:focus-visible {
@@ -120,7 +35,7 @@
   outline-offset: 1px;
 }
 
-button.seat[data-look='FREE']:hover {
+.seat[data-look='FREE']:hover {
   background: var(--mantine-color-brand-0);
   border-color: var(--app-accent);
 }
@@ -145,26 +60,8 @@ button.seat[data-look='FREE']:hover {
   cursor: not-allowed;
 }
 
-.hint {
-  margin: 0;
-  padding-top: 14px;
-  color: var(--mantine-color-dimmed);
-  font-size: 13px;
-  border-top: 1px solid var(--mantine-color-default-border);
-}
-
-@media (max-width: 480px) {
-  .head {
-    padding: 14px;
-  }
-
-  .body {
-    padding: 16px 14px;
-  }
-}
-
 /* keeps the focused seat clear of the fixed panel and row letter */
-@media (max-width: 860px) {
+@media (max-width: 61.99em) {
   .seat {
     scroll-margin: 80px 8px 260px 32px;
   }

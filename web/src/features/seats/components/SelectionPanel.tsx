@@ -1,4 +1,14 @@
-import { Alert, Button } from '@mantine/core';
+import {
+  Alert,
+  Box,
+  Button,
+  Divider,
+  Group,
+  Paper,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { formatBdt } from '@/shared/utils/format';
 import classes from './SelectionPanel.module.css';
@@ -27,31 +37,50 @@ export const SelectionPanel = ({
   const total = seats.reduce((sum, seat) => sum + seat.price, 0);
 
   return (
-    <aside className={classes.panel} aria-label="Your seats">
-      <div className={classes.head}>
-        <h2>Your seats</h2>
-        <span aria-live="polite">
+    <Paper
+      component="aside"
+      withBorder
+      radius="lg"
+      className={classes.panel}
+      aria-label="Your seats"
+    >
+      <Group justify="space-between" px="md" py={{ base: 10, md: 'md' }}>
+        <Title order={2} size="md">
+          Your seats
+        </Title>
+        <Text c="dimmed" aria-live="polite">
           {seats.length} of {maxSeats}
-        </span>
-      </div>
-      <div className={classes.body}>
-        <ul className={classes.list}>
-          {seats.map((seat) => (
-            <li key={seat.uid}>
-              {seat.label}
-              <span>{formatBdt(seat.price)}</span>
-            </li>
-          ))}
-          {seats.length === 0 && (
-            <li>
-              <span>No seats picked yet</span>
-            </li>
+        </Text>
+      </Group>
+      <Divider visibleFrom="md" />
+      <Box px="md" pb="md" pt={{ base: 0, md: 'xs' }}>
+        <Box visibleFrom="md" mb="sm">
+          {seats.length === 0 ? (
+            <Text c="dimmed" py="xs">
+              No seats picked yet
+            </Text>
+          ) : (
+            <Table fz="md" horizontalSpacing={0} verticalSpacing="xs">
+              <Table.Tbody>
+                {seats.map((seat) => (
+                  <Table.Tr key={seat.uid}>
+                    <Table.Td>{seat.label}</Table.Td>
+                    <Table.Td c="dimmed" ta="right">
+                      {formatBdt(seat.price)}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
           )}
-        </ul>
-        <div className={classes.total}>
-          <span>Before discounts</span>
-          <strong>{formatBdt(total)}</strong>
-        </div>
+          <Divider />
+        </Box>
+        <Group justify="space-between" mb="sm">
+          <Text c="dimmed">Before discounts</Text>
+          <Text fz={20} fw={600}>
+            {formatBdt(total)}
+          </Text>
+        </Group>
         <div role="alert">
           {messages.map((message) => (
             <Alert
@@ -75,7 +104,7 @@ export const SelectionPanel = ({
         >
           Hold seats
         </Button>
-      </div>
-    </aside>
+      </Box>
+    </Paper>
   );
 };

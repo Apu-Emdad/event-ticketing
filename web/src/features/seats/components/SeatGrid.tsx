@@ -1,3 +1,12 @@
+import {
+  Box,
+  Divider,
+  Group,
+  Paper,
+  Text,
+  Title,
+  UnstyledButton,
+} from '@mantine/core';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { formatBdt } from '@/shared/utils/format';
 import type { Seat, Section } from '../types';
@@ -54,39 +63,81 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
   };
 
   return (
-    <section className={classes.card} aria-label="Seat map">
-      <div className={classes.head}>
-        <h2>Choose your seats</h2>
-        <div className={classes.legend}>
+    <Paper component="section" withBorder radius="lg" aria-label="Seat map">
+      <Group justify="space-between" px={{ base: 'sm', sm: 'lg' }} py="md">
+        <Title order={2} size="md">
+          Choose your seats
+        </Title>
+        <Group gap="md" fz={13}>
           {LOOKS.map(({ look, label }) => (
-            <span key={look}>
-              <i className={classes.seat} data-look={look} aria-hidden>
+            <Group key={look} gap="xs">
+              <Box
+                className={classes.seat}
+                w={24}
+                h={24}
+                data-look={look}
+                aria-hidden
+              >
                 <SeatMark look={look} number={1} />
-              </i>
+              </Box>
               {label}
-            </span>
+            </Group>
           ))}
-        </div>
-      </div>
+        </Group>
+      </Group>
+      <Divider />
 
-      <div className={classes.body} ref={gridRef} onKeyDown={handleKeyDown}>
-        <div className={classes.stage}>Stage</div>
+      <Box
+        px={{ base: 'sm', sm: 'lg' }}
+        py="lg"
+        ref={gridRef}
+        onKeyDown={handleKeyDown}
+      >
+        <Text
+          className={classes.stage}
+          c="dimmed"
+          fz={13}
+          fw={500}
+          ta="center"
+          p={7}
+          mx="auto"
+          mb="xl"
+        >
+          Stage
+        </Text>
         {sections.map((section) => (
-          <div key={section.uid} className={classes.section}>
-            <h3>
-              {section.name} <span>{formatBdt(section.price)}</span>
-            </h3>
+          <Box key={section.uid} mb="lg">
+            <Title order={3} size="sm" ta="center" mb="xs">
+              {section.name}{' '}
+              <Text span inherit c="dimmed" fw={400} ml={4}>
+                {formatBdt(section.price)}
+              </Text>
+            </Title>
             <div className={classes.scroll} tabIndex={-1}>
               {section.rows.map((row) => (
-                <div key={row.name} className={classes.row}>
-                  <b aria-hidden>{row.name}</b>
+                <Group
+                  key={row.name}
+                  wrap="nowrap"
+                  justify="safe center"
+                  gap={5}
+                  p={3}
+                  miw="max-content"
+                >
+                  <Text
+                    className={classes.rowName}
+                    c="dimmed"
+                    fz={13}
+                    fw={500}
+                    aria-hidden
+                  >
+                    {row.name}
+                  </Text>
                   {row.seats.map((seat) => {
                     const isSelected = selected.includes(seat.uid);
                     const look = isSelected ? 'SELECTED' : seat.status;
                     return (
-                      <button
+                      <UnstyledButton
                         key={seat.uid}
-                        type="button"
                         className={classes.seat}
                         data-look={look}
                         data-seat={seat.uid}
@@ -98,19 +149,20 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                         onClick={() => onToggle(seat)}
                       >
                         <SeatMark look={look} number={seat.number} />
-                      </button>
+                      </UnstyledButton>
                     );
                   })}
-                </div>
+                </Group>
               ))}
             </div>
-          </div>
+          </Box>
         ))}
-        <p className={classes.hint}>
+        <Divider mb="sm" />
+        <Text c="dimmed" fz={13}>
           Tap a seat to pick it. Keyboard: Tab to the map, arrows to move, Space
           to pick.
-        </p>
-      </div>
-    </section>
+        </Text>
+      </Box>
+    </Paper>
   );
 };

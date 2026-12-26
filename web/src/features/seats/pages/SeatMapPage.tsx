@@ -1,4 +1,4 @@
-import { Alert, Paper, Skeleton } from '@mantine/core';
+import { Alert, Grid, Paper, Skeleton } from '@mantine/core';
 import { nanoid } from '@reduxjs/toolkit';
 import { IconPlugConnectedX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
@@ -13,7 +13,6 @@ import { SeatGrid } from '../components/SeatGrid';
 import { SelectionPanel } from '../components/SelectionPanel';
 import { useSeatMap } from '../hooks/useSeatMap';
 import { HoldError, type Seat, type SeatMap } from '../types';
-import classes from './SeatMapPage.module.css';
 
 export const SeatMapPage = () => {
   const { data, isPending, isError, refetch, online } = useSeatMap();
@@ -45,7 +44,12 @@ export const SeatMapPage = () => {
       {!online && (
         <Alert
           role="status"
-          className={classes.offline}
+          color="var(--app-held)"
+          bg="var(--app-held-bg)"
+          pos="sticky"
+          top={8}
+          mb="md"
+          style={{ zIndex: 4 }}
           icon={<IconPlugConnectedX />}
         >
           Connection lost. Reconnecting… Seats may be out of date.
@@ -113,36 +117,40 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
   };
 
   return (
-    <div className={classes.columns}>
-      <SeatGrid
-        sections={sections}
-        selected={isOwnHold ? selection.seatUids : seatUids}
-        onToggle={handleToggle}
-      />
-      <SelectionPanel
-        seats={isOwnHold ? picked : seats}
-        maxSeats={event.maxSeatsPerBooking}
-        messages={[
-          ...(taken.length > 0
-            ? [
-                `${taken.map((seat) => seat.label).join(', ')} was just taken by someone else.${seats.length > 0 ? ' Your other seats are still selected.' : ''}`,
-              ]
-            : []),
-          ...(isOverLimit
-            ? [`You can pick at most ${event.maxSeatsPerBooking} seats.`]
-            : []),
-          ...getHoldMessages(hold.error),
-        ]}
-        isHolding={isOwnHold}
-        onHold={() =>
-          hold.mutate({
-            eventUid: event.uid,
-            seatUids,
-            idempotencyKey: selection.idempotencyKey,
-          })
-        }
-      />
-    </div>
+    <Grid gap="lg" pb={{ base: 240, md: 0 }}>
+      <Grid.Col span={{ base: 12, md: 8 }}>
+        <SeatGrid
+          sections={sections}
+          selected={isOwnHold ? selection.seatUids : seatUids}
+          onToggle={handleToggle}
+        />
+      </Grid.Col>
+      <Grid.Col span={{ base: 12, md: 4 }}>
+        <SelectionPanel
+          seats={isOwnHold ? picked : seats}
+          maxSeats={event.maxSeatsPerBooking}
+          messages={[
+            ...(taken.length > 0
+              ? [
+                  `${taken.map((seat) => seat.label).join(', ')} was just taken by someone else.${seats.length > 0 ? ' Your other seats are still selected.' : ''}`,
+                ]
+              : []),
+            ...(isOverLimit
+              ? [`You can pick at most ${event.maxSeatsPerBooking} seats.`]
+              : []),
+            ...getHoldMessages(hold.error),
+          ]}
+          isHolding={isOwnHold}
+          onHold={() =>
+            hold.mutate({
+              eventUid: event.uid,
+              seatUids,
+              idempotencyKey: selection.idempotencyKey,
+            })
+          }
+        />
+      </Grid.Col>
+    </Grid>
   );
 };
 
