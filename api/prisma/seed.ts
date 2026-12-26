@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
+import dayjs from 'dayjs';
 import { ROLE } from '../src/common/constants/roles.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
@@ -15,7 +16,7 @@ const ORGANIZER_PASSWORD = '12345678';
 
 const VENUE_NAME = 'Dhaka Concert Hall';
 const EVENT_NAME = 'Dhaka Winter Concert';
-const EVENT_STARTS_AT = new Date('2027-01-15T19:00:00+06:00');
+const EVENT_STARTS_AT = dayjs('2027-01-15T19:00:00+06:00').toDate();
 
 // prices are in poisha
 const SECTIONS = [
@@ -65,7 +66,7 @@ async function main() {
         userName: SUPER_ADMIN_USER_NAME,
         email: SUPER_ADMIN_EMAIL,
         passwordHash: await argon2.hash(SUPER_ADMIN_PASSWORD),
-        emailVerifiedAt: new Date(),
+        emailVerifiedAt: dayjs().toDate(),
         roleInfo: { connect: { name: ROLE.SUPER_ADMIN } },
       },
     });
@@ -84,7 +85,7 @@ async function seedEvent(prisma: PrismaClient) {
       userName: ORGANIZER_USER_NAME,
       email: ORGANIZER_EMAIL,
       passwordHash: await argon2.hash(ORGANIZER_PASSWORD),
-      emailVerifiedAt: new Date(),
+      emailVerifiedAt: dayjs().toDate(),
       roleInfo: { connect: { name: ROLE.ORGANIZER } },
     },
   });
@@ -134,7 +135,7 @@ async function seedEvent(prisma: PrismaClient) {
       maxSeatsPerBooking: 6,
       holdMinutes: 8,
       earlyBirdBps: 1200,
-      earlyBirdEndsAt: new Date('2027-01-01T00:00:00+06:00'),
+      earlyBirdEndsAt: dayjs('2027-01-01T00:00:00+06:00').toDate(),
       groupBps: 800,
       groupMinSeats: 4,
       serviceFeeBps: 250,
@@ -147,7 +148,7 @@ async function seedEvent(prisma: PrismaClient) {
           percentBps: 1500,
           capPoisha: 60_000,
           minSubtotalPoisha: 500_000,
-          endsAt: new Date('2027-01-10T00:00:00+06:00'),
+          endsAt: dayjs('2027-01-10T00:00:00+06:00').toDate(),
         },
       },
       refundTiers: {
