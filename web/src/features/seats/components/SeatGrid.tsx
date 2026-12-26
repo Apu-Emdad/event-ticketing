@@ -1,16 +1,16 @@
 import {
+  ActionIcon,
+  type ActionIconProps,
   Box,
   Divider,
   Group,
   Paper,
   Text,
   Title,
-  UnstyledButton,
 } from '@mantine/core';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { formatBdt } from '@/shared/utils/format';
 import type { Seat, Section } from '../types';
-import classes from './SeatGrid.module.css';
 import { type SeatLook, SeatMark } from './SeatMark';
 
 interface Props {
@@ -25,6 +25,19 @@ const LOOKS: { look: SeatLook; label: string }[] = [
   { look: 'HELD', label: 'Held' },
   { look: 'SOLD', label: 'Sold' },
 ];
+
+const LOOK_PROPS: Record<SeatLook, ActionIconProps> = {
+  FREE: { variant: 'default', bd: '1.5px solid var(--app-field)' },
+  SELECTED: { variant: 'filled' },
+  HELD: {
+    c: 'var(--app-held)',
+    bg: 'var(--app-held-bg)',
+    bd: '1.5px dashed var(--app-held)',
+  },
+  SOLD: { c: 'dimmed', bg: 'var(--app-off)' },
+};
+
+const SEAT_RADIUS = '9px 9px 5px 5px';
 
 // row and column steps of each arrow key
 const STEPS: Record<string, [number, number]> = {
@@ -71,15 +84,18 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
         <Group gap="md" fz={13}>
           {LOOKS.map(({ look, label }) => (
             <Group key={look} gap="xs">
-              <Box
-                className={classes.seat}
-                w={24}
-                h={24}
-                data-look={look}
+              <ActionIcon
+                component="span"
+                size={24}
+                radius={SEAT_RADIUS}
+                fz={12}
+                fw={500}
+                style={{ pointerEvents: 'none' }}
                 aria-hidden
+                {...LOOK_PROPS[look]}
               >
                 <SeatMark look={look} number={1} />
-              </Box>
+              </ActionIcon>
               {label}
             </Group>
           ))}
@@ -94,7 +110,9 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
         onKeyDown={handleKeyDown}
       >
         <Text
-          className={classes.stage}
+          w="min(420px, 80%)"
+          bg="var(--app-off)"
+          bdrs="6px 6px 50% 50% / 6px 6px 18px 18px"
           c="dimmed"
           fz={13}
           fw={500}
@@ -113,7 +131,7 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                 {formatBdt(section.price)}
               </Text>
             </Title>
-            <div className={classes.scroll} tabIndex={-1}>
+            <Box style={{ overflowX: 'auto' }} tabIndex={-1}>
               {section.rows.map((row) => (
                 <Group
                   key={row.name}
@@ -124,7 +142,11 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                   miw="max-content"
                 >
                   <Text
-                    className={classes.rowName}
+                    pos="sticky"
+                    left={0}
+                    w={20}
+                    bg="var(--mantine-color-body)"
+                    style={{ zIndex: 1 }}
                     c="dimmed"
                     fz={13}
                     fw={500}
@@ -136,10 +158,19 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                     const isSelected = selected.includes(seat.uid);
                     const look = isSelected ? 'SELECTED' : seat.status;
                     return (
-                      <UnstyledButton
+                      <ActionIcon
                         key={seat.uid}
-                        className={classes.seat}
-                        data-look={look}
+                        size={32}
+                        radius={SEAT_RADIUS}
+                        fz={12}
+                        fw={500}
+                        style={{
+                          // keeps the focused seat clear of the phone panel and row name
+                          scrollMargin: '80px 8px 260px 32px',
+                          cursor:
+                            seat.status === 'FREE' ? 'pointer' : 'not-allowed',
+                        }}
+                        {...LOOK_PROPS[look]}
                         data-seat={seat.uid}
                         tabIndex={seat.uid === current ? 0 : -1}
                         aria-label={`Seat ${row.name}-${seat.number}, ${section.name}, ${formatBdt(section.price)}, ${look.toLowerCase()}`}
@@ -149,12 +180,12 @@ export const SeatGrid = ({ sections, selected, onToggle }: Props) => {
                         onClick={() => onToggle(seat)}
                       >
                         <SeatMark look={look} number={seat.number} />
-                      </UnstyledButton>
+                      </ActionIcon>
                     );
                   })}
                 </Group>
               ))}
-            </div>
+            </Box>
           </Box>
         ))}
         <Divider mb="sm" />

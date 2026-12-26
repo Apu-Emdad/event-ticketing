@@ -11,7 +11,6 @@ import {
 } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { formatBdt } from '@/shared/utils/format';
-import classes from './SelectionPanel.module.css';
 
 export interface PickedSeat {
   uid: string;
@@ -40,8 +39,13 @@ export const SelectionPanel = ({
     <Paper
       component="aside"
       withBorder
-      radius="lg"
-      className={classes.panel}
+      bdrs={{ base: '14px 14px 0 0', md: 'lg' }}
+      pos={{ base: 'fixed', md: 'sticky' }}
+      top={{ base: 'auto', md: 16 }}
+      bottom={{ base: 0, md: 'auto' }}
+      left={{ base: 0, md: 'auto' }}
+      right={{ base: 0, md: 'auto' }}
+      style={{ zIndex: 5, fontVariantNumeric: 'tabular-nums' }}
       aria-label="Your seats"
     >
       <Group justify="space-between" px="md" py={{ base: 10, md: 'md' }}>
