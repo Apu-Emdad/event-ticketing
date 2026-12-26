@@ -1,4 +1,3 @@
-// temporary sample data, delete this file when the payment API is ready
 // with ?sample=refund a late payment finds the seats sold to someone else
 import { nanoid } from '@reduxjs/toolkit';
 import dayjs from 'dayjs';

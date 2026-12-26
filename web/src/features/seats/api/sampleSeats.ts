@@ -1,4 +1,3 @@
-// temporary sample data, delete this file when the seat API is ready
 // open /?sample=loading, empty, error, reconnecting or taken to see that state
 import { holdSampleBooking } from '@/features/bookings/api/sampleBookings';
 import type { Booking } from '@/features/bookings/types';

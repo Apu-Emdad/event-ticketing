@@ -3,7 +3,6 @@ import type { AuthPayload, Result } from './types';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
-    // do not refresh the token when this request gets a 401
     skipAuthRefresh?: boolean;
     _retried?: boolean;
   }
@@ -12,7 +11,6 @@ declare module 'axios' {
 export const API_URL: string =
   import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
 
-// withCredentials sends the refresh cookie
 export const axios = baseAxios.create({
   baseURL: API_URL,
   withCredentials: true,

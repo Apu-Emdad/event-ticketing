@@ -9,7 +9,6 @@ import { ThemeProvider } from './providers/ThemeProvider';
 import { router } from './router';
 import { persistor, store } from './store/store';
 
-// without a saved token, try the refresh cookie
 const restoreSession = () => {
   if (store.getState().auth.accessToken) return;
   refreshSession().catch(() => store.dispatch(clearSession()));

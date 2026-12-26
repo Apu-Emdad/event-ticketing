@@ -20,7 +20,6 @@ export const RequireAuth = () => {
 export const GuestOnly = () => {
   const { status, user } = useAppSelector((state) => state.auth);
   const location = useLocation();
-  // the page that needed the login
   const from = (location.state as { from?: string } | null)?.from;
 
   if (status === 'loading') return <PageLoader />;

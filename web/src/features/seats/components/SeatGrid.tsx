@@ -39,7 +39,6 @@ const LOOK_PROPS: Record<SeatLook, ActionIconProps> = {
 
 const SEAT_RADIUS = '9px 9px 5px 5px';
 
-// row and column steps of each arrow key
 const STEPS: Record<string, [number, number]> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],

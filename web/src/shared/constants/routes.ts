@@ -8,7 +8,6 @@ export const ROUTES = {
   dashboard: '/dashboard',
 } as const;
 
-// first page of each role
 export const HOME: Record<RoleName, string> = {
   [ROLE.CUSTOMER]: ROUTES.seats,
   [ROLE.ORGANIZER]: ROUTES.dashboard,

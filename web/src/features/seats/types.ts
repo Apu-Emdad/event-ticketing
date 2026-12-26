@@ -14,7 +14,6 @@ export interface SeatRow {
 export interface Section {
   uid: string;
   name: string;
-  // in poisha
   price: number;
   rows: SeatRow[];
 }

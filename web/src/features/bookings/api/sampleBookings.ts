@@ -1,4 +1,3 @@
-// temporary sample data, delete this file when the booking API is ready
 // open /checkout/BK-1005?sample=loading, empty, error, expired or refund to see that state
 import dayjs from 'dayjs';
 import { sample, wait } from '@/shared/utils/sample';

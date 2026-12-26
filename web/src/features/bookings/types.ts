@@ -19,7 +19,6 @@ export interface BookingSeat {
   };
 }
 
-// every amount is in poisha
 export interface Booking {
   uid: string;
   status: BookingStatus;
@@ -35,13 +34,10 @@ export interface Booking {
   payable: number;
   eventInfo: { uid: string; name: string; startsAt: string };
   seats: BookingSeat[];
-  // newest first
   payments: Payment[];
 }
 
 export interface BookingResult {
-  // null when there is no such booking
   booking: Booking | null;
-  // server time minus browser time, in ms
   clockOffset: number;
 }

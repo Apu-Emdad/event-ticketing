@@ -23,13 +23,11 @@ export const Header = () => {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
-  // on phones the menu goes on its own row, below the logo
   const menuOrder = useMatches(
     { base: 1, xs: 0 },
     { getInitialValueInEffect: false },
   );
 
-  // the session ends here even if the API call fails
   const logout = useMutation({
     mutationFn: authApi.logout,
     onSettled: () => {
