@@ -1,39 +1,33 @@
 import dayjs from 'dayjs';
 import {
+  percentHalfUp,
   priceBooking,
   refundPercentBps,
-  refundSeat,
-  type FeeConfig,
-  type PricedSeat,
-  type Promotions,
+  type PricingEvent,
+  type PricingSeat,
   type RefundTier,
 } from './pricing.engine.js';
 
 const bdt = (n: number) => Math.round(n * 100);
 
-const PROMOTIONS: Promotions = {
-  earlyBird: {
-    percentBps: 1200,
-    sectionCodes: ['GOLD', 'SILVER'],
-    before: dayjs('2027-01-01T00:00:00+06:00'),
-  },
-  group: { percentBps: 800, minSeats: 4 },
+const EVENT: PricingEvent = {
+  earlyBirdBps: 1200,
+  earlyBirdEndsAt: dayjs('2027-01-01T00:00:00+06:00').toDate(),
+  groupBps: 800,
+  groupMinSeats: 4,
+  serviceFeeBps: 250,
+  serviceFeeMin: bdt(40),
+  serviceFeeMax: bdt(150),
+  vatBps: 500,
   coupons: [
     {
       code: 'STAGE15',
       percentBps: 1500,
       cap: bdt(600),
       minSubtotal: bdt(5000),
-      before: dayjs('2027-01-10T00:00:00+06:00'),
+      endsAt: dayjs('2027-01-10T00:00:00+06:00').toDate(),
     },
   ],
-};
-
-const FEES: FeeConfig = {
-  serviceFeeBps: 250,
-  serviceFeeMin: bdt(40),
-  serviceFeeMax: bdt(150),
-  vatBps: 500,
 };
 
 const REFUND_TIERS: RefundTier[] = [
@@ -41,31 +35,30 @@ const REFUND_TIERS: RefundTier[] = [
   { minHoursBefore: 24, percentBps: 5000 },
 ];
 
-const PRICE = { VIP: bdt(3500), GOLD: bdt(2250), SILVER: bdt(1275) };
-
-const seat = (label: string, sectionCode: keyof typeof PRICE): PricedSeat => {
-  const [row, number] = label.split('-');
-  return { label, row, number: Number(number), sectionCode, price: PRICE[sectionCode] };
+const SECTIONS = {
+  VIP: { price: bdt(3500), earlyBird: false },
+  GOLD: { price: bdt(2250), earlyBird: true },
+  SILVER: { price: bdt(1275), earlyBird: true },
 };
 
-const X = [
-  seat('C-1', 'GOLD'),
-  seat('C-2', 'GOLD'),
-  seat('G-1', 'SILVER'),
-  seat('G-2', 'SILVER'),
-  seat('G-3', 'SILVER'),
-];
-const Y = ['A-1', 'A-2', 'A-3', 'A-4', 'A-5', 'A-6'].map((l) => seat(l, 'VIP'));
-const Z = ['H-1', 'H-2', 'H-3', 'H-4'].map((l) => seat(l, 'SILVER'));
+const seats = (...sections: (keyof typeof SECTIONS)[]): PricingSeat[] =>
+  sections.map((section, i) => ({
+    id: BigInt(i + 1),
+    sectionInfo: SECTIONS[section],
+  }));
 
-const price = (seats: PricedSeat[], at: string, coupon: string | null = 'STAGE15') =>
-  priceBooking(seats, PROMOTIONS, coupon, dayjs(at), FEES);
+const X = seats('GOLD', 'GOLD', 'SILVER', 'SILVER', 'SILVER');
+const Y = seats('VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP');
+const Z = seats('SILVER', 'SILVER', 'SILVER', 'SILVER');
+
+const price = (seats: PricingSeat[], at: string) =>
+  priceBooking(seats, EVENT, 'STAGE15', dayjs(at));
 
 describe('priceBooking', () => {
   it('TC-08: early bird, coupon beats group', () => {
     const p = price(X, '2026-12-31T23:59:59+06:00');
     expect(p.earlyBird).toBe(bdt(999));
-    expect(p.subtotal).toBe(bdt(7326));
+    expect(p.gross - p.earlyBird).toBe(bdt(7326));
     expect(p.discount).toBe(bdt(600));
     expect(p.appliedDiscount).toBe('COUPON');
     expect(p.serviceFee).toBe(bdt(150));
@@ -76,7 +69,7 @@ describe('priceBooking', () => {
   it('TC-09: no early bird, group beats coupon', () => {
     const p = price(X, '2027-01-01T00:00:00+06:00');
     expect(p.earlyBird).toBe(0);
-    expect(p.subtotal).toBe(bdt(8325));
+    expect(p.gross - p.earlyBird).toBe(bdt(8325));
     expect(p.discount).toBe(bdt(666));
     expect(p.appliedDiscount).toBe('GROUP');
     expect(p.serviceFee).toBe(bdt(150));
@@ -93,7 +86,7 @@ describe('priceBooking', () => {
 
   it('TC-11: subtotal too low for the coupon', () => {
     const p = price(Z, '2026-12-31T23:59:59+06:00');
-    expect(p.subtotal).toBe(bdt(4488));
+    expect(p.gross - p.earlyBird).toBe(bdt(4488));
     expect(p.discount).toBe(bdt(359.04));
     expect(p.serviceFee).toBe(bdt(103.22));
     expect(p.vat).toBe(bdt(211.61));
@@ -102,38 +95,40 @@ describe('priceBooking', () => {
 
   it('TC-12: net price per seat adds up exactly', () => {
     const p = price(X, '2026-12-31T23:59:59+06:00');
-    const net = Object.fromEntries(p.seats.map((s) => [s.label, s.net]));
-    expect(net['C-1']).toBe(bdt(1817.83));
-    expect(net['C-2']).toBe(bdt(1817.84));
-    expect(net['G-1']).toBe(bdt(1030.11));
-    expect(net['G-2']).toBe(bdt(1030.11));
-    expect(net['G-3']).toBe(bdt(1030.11));
+    expect(p.seats.map((s) => s.net)).toEqual([
+      bdt(1817.83),
+      bdt(1817.84),
+      bdt(1030.11),
+      bdt(1030.11),
+      bdt(1030.11),
+    ]);
     expect(p.seats.reduce((sum, s) => sum + s.net, 0)).toBe(bdt(6726));
   });
 
   it('coupon code is ignored when not entered', () => {
-    const p = price(X, '2027-01-01T00:00:00+06:00', null);
+    const p = priceBooking(X, EVENT, undefined, dayjs('2027-01-01T00:00:00+06:00'));
     expect(p.appliedDiscount).toBe('GROUP');
   });
 });
 
 describe('refunds', () => {
   const start = dayjs('2027-01-15T19:00:00+06:00');
-  const net = (label: string) =>
-    price(X, '2026-12-31T23:59:59+06:00').seats.find((s) => s.label === label)!.net;
+  const { seats: priced } = price(X, '2026-12-31T23:59:59+06:00');
+  const c1 = priced[0].net;
+  const g3 = priced[4].net;
 
   it('TC-13: 90% at exactly 72 hours', () => {
     const bps = refundPercentBps(REFUND_TIERS, start, dayjs('2027-01-12T19:00:00+06:00'));
     expect(bps).toBe(9000);
-    expect(refundSeat(net('C-1'), bps)).toBe(bdt(1636.05));
-    expect(refundSeat(net('G-3'), bps)).toBe(bdt(927.1));
+    expect(percentHalfUp(c1, bps)).toBe(bdt(1636.05));
+    expect(percentHalfUp(g3, bps)).toBe(bdt(927.1));
   });
 
   it('TC-13: 50% one second later', () => {
     const bps = refundPercentBps(REFUND_TIERS, start, dayjs('2027-01-12T19:00:01+06:00'));
     expect(bps).toBe(5000);
-    expect(refundSeat(net('C-1'), bps)).toBe(bdt(908.92));
-    expect(refundSeat(net('G-3'), bps)).toBe(bdt(515.06));
+    expect(percentHalfUp(c1, bps)).toBe(bdt(908.92));
+    expect(percentHalfUp(g3, bps)).toBe(bdt(515.06));
   });
 
   it('0% inside 24 hours', () => {

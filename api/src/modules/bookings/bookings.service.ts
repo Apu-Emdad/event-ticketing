@@ -1,48 +1,11 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BOOKING_SELECT } from '../../common/constants/prisma-select.js';
 import { ROLE } from '../../common/constants/roles.js';
 import type { Result } from '../../common/interfaces/result.interface.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { BookingsQueryDto } from './bookings.dto.js';
-
-const BOOKING_SELECT = {
-  uid: true,
-  status: true,
-  heldAt: true,
-  expiresAt: true,
-  paidAt: true,
-  couponCode: true,
-  appliedDiscount: true,
-  gross: true,
-  earlyBird: true,
-  discount: true,
-  serviceFee: true,
-  vat: true,
-  payable: true,
-  eventInfo: { select: { uid: true, name: true, startsAt: true } },
-  userInfo: { select: { uid: true, userName: true, email: true } },
-  seats: {
-    orderBy: { id: 'asc' },
-    select: {
-      uid: true,
-      price: true,
-      earlyBird: true,
-      net: true,
-      cancelledAt: true,
-      refund: true,
-      seatInfo: {
-        select: {
-          uid: true,
-          row: true,
-          number: true,
-          sectionInfo: { select: { code: true, name: true } },
-        },
-      },
-      ticketInfo: { select: { uid: true } },
-    },
-  },
-} satisfies Prisma.BookingSelect;
 
 @Injectable()
 export class BookingsService {
