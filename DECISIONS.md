@@ -67,7 +67,7 @@ A failed payment leaves the booking `HELD`, so it can be paid again. Cancelling 
 
 The map follows the hall: stage at the top, then the sections in their database order, so the best seats come first. Every seat is a real button with a label like "Seat C-5, GOLD, 2,250 BDT, free". Keyboard and screen reader users get the same information, and the state is also shown with an icon, never by colour alone. On a phone the rows scroll inside their section, and the selection panel with the total and the Hold button stays at the bottom of the screen, so you never lose your place.
 
-One idea I tried and dropped: _(to be written by me)._
+One idea I tried and dropped: holding the seats as soon as Hold is pressed. In testing it was too easy to hold by mistake and lock seats for 8 minutes, so Hold now opens a short confirmation first.
 
 Screenshots: `web/docs/seat-map-phone.png` and `web/docs/seat-map-desktop.png`.
 

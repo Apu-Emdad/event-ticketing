@@ -86,11 +86,10 @@ Every table except `seat_claims` has a numeric `id` for joins and a random 12-ch
 
 ## What is unfinished
 
-- **D5:** the "idea I tried and dropped" sentence in DECISIONS.md is still to be written.
 - **Seats per section report:** about 240 ms on the big data. It is under 300 ms, but close.
 - **`.env.example`** has placeholder values, not names only, so `docker compose up` works right after `cp`. The secrets in it are placeholders that must be changed for anything real.
 - No bonus items: no CI, no live demo, no waiting list.
 
 ## Time spent
 
-About _(fill in)_ hours.
+About 24 hours.
