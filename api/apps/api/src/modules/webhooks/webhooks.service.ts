@@ -15,6 +15,7 @@ import type { Prisma } from '@app/infra/generated/prisma/client.js';
 import type { WebhookOutcome } from '@app/infra/generated/prisma/enums.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { TICKETS_QUEUE } from '@app/infra/queue/queue.module.js';
+import { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 
 const MAX_WEBHOOK_AGE_SECONDS = 5 * 60;
 
@@ -31,6 +32,7 @@ export class WebhooksService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
     @InjectQueue(TICKETS_QUEUE) private readonly ticketsQueue: Queue,
+    private readonly seatUpdates: SeatUpdatesService,
   ) {}
 
   async handlePayment(
@@ -82,6 +84,24 @@ export class WebhooksService {
     // 3. asking the worker for tickets; if redis is down, its next run finds them
     if (outcome === 'APPLIED' && event.type === 'payment.succeeded') {
       this.ticketsQueue.add('paid', {}).catch(() => null);
+
+      // 4. telling open seat maps that the seats are sold
+      const { bookingInfo } = await this.prisma.payment.findUniqueOrThrow({
+        where: { paymentRef: event.payment_ref },
+        select: {
+          bookingInfo: {
+            select: {
+              eventInfo: { select: { uid: true } },
+              seats: { select: { seatInfo: { select: { uid: true } } } },
+            },
+          },
+        },
+      });
+      this.seatUpdates.publish(
+        bookingInfo.eventInfo.uid,
+        bookingInfo.seats.map((seat) => seat.seatInfo.uid),
+        'SOLD',
+      );
     }
 
     return {

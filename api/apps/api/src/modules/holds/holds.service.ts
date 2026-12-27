@@ -1,3 +1,4 @@
+import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
   ConflictException,
@@ -5,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 import dayjs from 'dayjs';
 import { BOOKING_SELECT } from '@app/common/constants/prisma-select.js';
 import type { Result } from '@app/common/interfaces/result.interface.js';
@@ -13,7 +15,9 @@ import {
   clearClaims,
 } from '@app/common/utils/seat-claims.util.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { HOLDS_QUEUE } from '@app/infra/queue/queue.module.js';
 import { RateLimitService } from '@app/infra/redis/rate-limit.service.js';
+import { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 import type { AuthUser } from '@app/common/interfaces/auth-user.interface.js';
 import { priceBooking } from '../pricing/pricing.engine.js';
 import { CreateHoldDto } from './holds.dto.js';
@@ -25,6 +29,8 @@ export class HoldsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rateLimit: RateLimitService,
+    private readonly seatUpdates: SeatUpdatesService,
+    @InjectQueue(HOLDS_QUEUE) private readonly holdsQueue: Queue,
   ) {}
 
   async createHold(
@@ -208,6 +214,25 @@ export class HoldsService {
       },
       { maxWait: 10_000, timeout: 10_000 },
     );
+
+    // 11. telling open seat maps, and asking the worker to free the seats at the end
+    if (booking.status === 'HELD') {
+      this.seatUpdates.publish(
+        booking.eventInfo.uid,
+        booking.seats.map((seat) => seat.seatInfo.uid),
+        'HELD',
+      );
+      this.holdsQueue
+        .add(
+          'expire',
+          { bookingUid: booking.uid },
+          {
+            jobId: booking.uid,
+            delay: dayjs(booking.expiresAt).diff(dayjs()),
+          },
+        )
+        .catch(() => null);
+    }
 
     return {
       status: HttpStatus.CREATED,

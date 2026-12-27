@@ -65,6 +65,7 @@ describe('AuthService', () => {
       jwtService,
       redis as unknown as RedisService,
       config,
+      prisma as unknown as PrismaService,
     );
     authService = new AuthService(
       prisma as unknown as PrismaService,

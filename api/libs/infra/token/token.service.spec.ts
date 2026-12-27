@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { FakeRedis } from '../../../test/fakes/fake-redis.js';
 import type { Env } from '@app/common/config/env.js';
+import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import type { RedisService } from '@app/infra/redis/redis.service.js';
 import { TokenService } from './token.service.js';
 
@@ -29,6 +30,7 @@ describe('TokenService', () => {
       jwtService,
       redis as unknown as RedisService,
       config,
+      {} as PrismaService,
     );
   });
 

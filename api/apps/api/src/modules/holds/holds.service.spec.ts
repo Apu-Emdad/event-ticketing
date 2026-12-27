@@ -1,8 +1,10 @@
+import type { Queue } from 'bullmq';
 import dayjs from 'dayjs';
 import { FakeRedis } from '../../../../../test/fakes/fake-redis.js';
 import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { RateLimitService } from '@app/infra/redis/rate-limit.service.js';
 import type { RedisService } from '@app/infra/redis/redis.service.js';
+import type { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 import { HoldsService } from './holds.service.js';
 
 const customer = { id: 1n, uid: 'customer-a', userName: 'a', role: 'CUSTOMER' };
@@ -71,6 +73,8 @@ describe('HoldsService', () => {
     seat: { findMany: vi.fn() },
     $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)),
   };
+  const seatUpdates = { publish: vi.fn() };
+  const holdsQueue = { add: vi.fn() };
   let holdsService: HoldsService;
 
   beforeEach(() => {
@@ -86,11 +90,20 @@ describe('HoldsService', () => {
     tx.seat.count.mockResolvedValue(30);
     sell();
     tx.booking.findFirst.mockResolvedValue(null);
-    tx.booking.create.mockResolvedValue({ uid: 'booking-a' });
+    tx.booking.create.mockResolvedValue({
+      uid: 'booking-a',
+      status: 'HELD',
+      expiresAt: dayjs('2027-01-01T00:07:59+06:00').toDate(),
+      eventInfo: { uid: 'event-a' },
+      seats: [{ seatInfo: { uid: 'C-1' } }, { seatInfo: { uid: 'C-2' } }],
+    });
+    holdsQueue.add.mockResolvedValue(null);
 
     holdsService = new HoldsService(
       prisma as unknown as PrismaService,
       new RateLimitService(new FakeRedis() as unknown as RedisService),
+      seatUpdates as unknown as SeatUpdatesService,
+      holdsQueue as unknown as Queue,
     );
   });
 
@@ -144,6 +157,21 @@ describe('HoldsService', () => {
     expect(data.seatClaims.createMany.data).toHaveLength(5);
   });
 
+  it('tells open seat maps and frees the seats when the hold ends', async () => {
+    await hold();
+
+    expect(seatUpdates.publish).toHaveBeenCalledWith(
+      'event-a',
+      ['C-1', 'C-2'],
+      'HELD',
+    );
+    expect(holdsQueue.add).toHaveBeenCalledWith(
+      'expire',
+      { bookingUid: 'booking-a' },
+      { jobId: 'booking-a', delay: 8 * 60 * 1000 },
+    );
+  });
+
   it('answers 409 with the taken seats and saves nothing', async () => {
     sell('C-1');
 
@@ -160,6 +188,7 @@ describe('HoldsService', () => {
 
     expect((await hold()).data).toEqual({ uid: 'first-hold' });
     expect(tx.booking.create).not.toHaveBeenCalled();
+    expect(seatUpdates.publish).not.toHaveBeenCalled();
   });
 
   it('TC-01: blocks more seats than the event allows', async () => {

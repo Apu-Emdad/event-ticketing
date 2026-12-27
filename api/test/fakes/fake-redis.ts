@@ -1,6 +1,26 @@
-export class FakeRedis {
+import { EventEmitter } from 'node:events';
+
+// one object plays the client and the subscriber, so a publish reaches it
+export class FakeRedis extends EventEmitter {
   readonly store = new Map<string, string>();
   status = 'wait';
+
+  async get(key: string): Promise<string | null> {
+    return this.store.get(key) ?? null;
+  }
+
+  async publish(channel: string, message: string): Promise<number> {
+    this.emit('message', channel, message);
+    return 1;
+  }
+
+  async subscribe(_channel: string): Promise<number> {
+    return 1;
+  }
+
+  duplicate(): this {
+    return this;
+  }
 
   async set(key: string, value: string, ..._ttl: unknown[]): Promise<'OK'> {
     this.store.set(key, value);

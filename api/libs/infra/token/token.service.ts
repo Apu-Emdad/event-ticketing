@@ -3,6 +3,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Env } from '@app/common/config/env.js';
+import type { AuthUser } from '@app/common/interfaces/auth-user.interface.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { RedisService } from '@app/infra/redis/redis.service.js';
 import type { JwtPayload, RefreshPayload } from './token.types.js';
 
@@ -19,7 +21,37 @@ export class TokenService {
     private readonly jwtService: JwtService,
     private readonly redis: RedisService,
     private readonly config: ConfigService<Env, true>,
+    private readonly prisma: PrismaService,
   ) {}
+
+  // used for REST requests and for the WebSocket handshake
+  async authUser(accessToken: string | undefined): Promise<AuthUser> {
+    if (!accessToken) {
+      throw new UnauthorizedException('Missing access token');
+    }
+
+    let payload: JwtPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(accessToken);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired access token');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { uid: payload.sub },
+      select: { id: true },
+    });
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
+    }
+
+    return {
+      id: user.id,
+      uid: payload.sub,
+      userName: payload.userName,
+      role: payload.role,
+    };
+  }
 
   async issue(payload: JwtPayload): Promise<TokenPair> {
     const accessExpiresIn = this.config.get('JWT_ACCESS_EXPIRES_IN', {

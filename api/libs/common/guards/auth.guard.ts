@@ -1,22 +1,14 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '@app/common/decorators/public.decorator.js';
-import { PrismaService } from '@app/infra/prisma/prisma.service.js';
-import type { JwtPayload } from '@app/infra/token/token.types.js';
+import { TokenService } from '@app/infra/token/token.service.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
-    private readonly prisma: PrismaService,
+    private readonly tokenService: TokenService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -27,33 +19,9 @@ export class AuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<Request>();
-    const token = this.extractBearerToken(request);
-
-    if (!token) {
-      throw new UnauthorizedException('Missing access token');
-    }
-
-    let payload: JwtPayload;
-    try {
-      payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-    } catch {
-      throw new UnauthorizedException('Invalid or expired access token');
-    }
-
-    const user = await this.prisma.user.findUnique({
-      where: { uid: payload.sub },
-      select: { id: true },
-    });
-    if (!user) {
-      throw new UnauthorizedException('User no longer exists');
-    }
-
-    request.user = {
-      id: user.id,
-      uid: payload.sub,
-      userName: payload.userName,
-      role: payload.role,
-    };
+    request.user = await this.tokenService.authUser(
+      this.extractBearerToken(request),
+    );
     return true;
   }
 
