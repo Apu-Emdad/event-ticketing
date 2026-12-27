@@ -15,6 +15,9 @@ export const formatBdt = (poisha: number): string => {
   return `${amount} BDT`;
 };
 
+export const formatMinus = (poisha: number): string =>
+  poisha > 0 ? `−${formatBdt(poisha)}` : formatBdt(0);
+
 export const formatEventTime = (iso: string): string => {
   return dayjs(iso).tz('Asia/Dhaka').format('D MMMM YYYY, HH:mm');
 };

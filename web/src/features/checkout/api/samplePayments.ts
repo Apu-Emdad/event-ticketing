@@ -2,6 +2,7 @@
 import { nanoid } from '@reduxjs/toolkit';
 import dayjs from 'dayjs';
 import {
+  paySampleBooking,
   readSampleBooking,
   saveSampleBooking,
 } from '@/features/bookings/api/sampleBookings';
@@ -10,7 +11,8 @@ import { sample, wait } from '@/shared/utils/sample';
 import type { GatewayParams } from '../types';
 
 const finish = (status: BookingStatus, paymentStatus: PaymentStatus) => {
-  const booking = readSampleBooking();
+  const held = readSampleBooking();
+  const booking = status === 'PAID' ? paySampleBooking(held) : held;
   const [payment, ...older] = booking.payments;
   saveSampleBooking({
     ...booking,
