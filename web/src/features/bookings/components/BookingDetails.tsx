@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Checkbox, Grid, Table, Text } from '@mantine/core';
+import { Alert, Box, Button, Checkbox, Grid, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconCheck } from '@tabler/icons-react';
 import dayjs from 'dayjs';
@@ -6,14 +6,13 @@ import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatBdt, formatEventTime } from '@/shared/utils/format';
+import { sum } from '@/shared/utils/sum';
 import { useCancelSeats } from '../hooks/useBookings';
 import type { Booking, BookingSeat } from '../types';
 import { seatLabel } from '../utils';
 import { CancelModal } from './CancelModal';
-import { PriceLines } from './PriceLines';
-import { SeatRow } from './SeatRow';
-
-const sum = (amounts: number[]) => amounts.reduce((a, b) => a + b, 0);
+import { Receipt } from './Receipt';
+import { SeatsTable } from './SeatsTable';
 
 export const BookingDetails = ({ booking }: { booking: Booking }) => {
   const { eventInfo, seats, refundBps } = booking;
@@ -22,18 +21,15 @@ export const BookingDetails = ({ booking }: { booking: Booking }) => {
   const cancel = useCancelSeats();
 
   const isPaid = booking.status === 'PAID';
-  const hasRefund = isPaid || booking.status === 'CANCELLED';
   const getRefund = (seat: BookingSeat) =>
     seat.refund ?? Math.round((seat.net * refundBps) / 10_000);
   const picked = seats.filter((seat) => selected.includes(seat.uid));
-  const refund = sum(picked.map(getRefund));
-  const paid = sum(seats.map((seat) => seat.net));
-  const rounding = booking.payable - paid - booking.serviceFee - booking.vat;
+  const refund = sum(picked, getRefund);
   const cancelled =
     cancel.data?.seats.filter((seat) =>
       cancel.variables.seatUids.includes(seat.uid),
     ) ?? [];
-  const priceLabel = booking.paidAt ? 'Price paid' : 'Your price';
+  const refundLabel = isPaid ? `Refund now (${refundBps / 100}%)` : 'Refund';
   const isLate = isPaid && dayjs(booking.paidAt).isAfter(booking.expiresAt);
 
   const handleConfirm = () =>
@@ -81,55 +77,12 @@ export const BookingDetails = ({ booking }: { booking: Booking }) => {
           setSelected(uids);
         }}
       >
-        <Table.ScrollContainer
-          minWidth={0}
-          maxHeight="65vh"
-          scrollAreaProps={{ offsetScrollbars: false }}
-        >
-          <Table
-            stickyHeader
-            verticalSpacing="sm"
-            horizontalSpacing={6}
-            highlightOnHover
-          >
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Seat</Table.Th>
-                <Table.Th visibleFrom="sm">Ticket</Table.Th>
-                <Table.Th ta="right">{priceLabel}</Table.Th>
-                {hasRefund && (
-                  <Table.Th ta="right">
-                    {isPaid ? `Refund now (${refundBps / 100}%)` : 'Refund'}
-                  </Table.Th>
-                )}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody style={{ whiteSpace: 'nowrap' }}>
-              {seats.map((seat) => (
-                <SeatRow
-                  key={seat.uid}
-                  seat={seat}
-                  refund={getRefund(seat)}
-                  priceLabel={priceLabel}
-                  isPaid={isPaid}
-                  hasRefund={hasRefund}
-                />
-              ))}
-            </Table.Tbody>
-            <Table.Tfoot style={{ whiteSpace: 'nowrap' }}>
-              <Table.Tr>
-                <Table.Th>Total</Table.Th>
-                <Table.Th visibleFrom="sm" />
-                <Table.Th ta="right">{formatBdt(paid)}</Table.Th>
-                {hasRefund && (
-                  <Table.Th ta="right">
-                    {formatBdt(sum(seats.map(getRefund)))}
-                  </Table.Th>
-                )}
-              </Table.Tr>
-            </Table.Tfoot>
-          </Table>
-        </Table.ScrollContainer>
+        <SeatsTable
+          booking={booking}
+          refundLabel={refundLabel}
+          getRefund={getRefund}
+          canSelect={isPaid}
+        />
       </Checkbox.Group>
 
       <Grid gap="lg" mt="md">
@@ -138,7 +91,7 @@ export const BookingDetails = ({ booking }: { booking: Booking }) => {
             {cancel.isSuccess && (
               <Alert color="green" icon={<IconCheck />} mb="sm">
                 {cancelled.map(seatLabel).join(', ')} cancelled. You get back{' '}
-                {formatBdt(sum(cancelled.map(getRefund)))}.
+                {formatBdt(sum(cancelled, getRefund))}.
               </Alert>
             )}
           </Box>
@@ -161,19 +114,7 @@ export const BookingDetails = ({ booking }: { booking: Booking }) => {
           )}
         </Grid.Col>
         <Grid.Col span={{ base: 12, sm: 6 }}>
-          <PriceLines
-            lines={[
-              { label: 'Seats', value: formatBdt(paid) },
-              { label: 'Service fee', value: formatBdt(booking.serviceFee) },
-              { label: 'VAT', value: formatBdt(booking.vat) },
-              { label: 'Rounding', value: formatBdt(rounding) },
-              {
-                label: 'Payable',
-                value: formatBdt(booking.payable),
-                isTotal: true,
-              },
-            ]}
-          />
+          <Receipt booking={booking} />
         </Grid.Col>
       </Grid>
 

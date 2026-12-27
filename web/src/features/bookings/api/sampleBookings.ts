@@ -9,7 +9,7 @@ import type {
   CancelParams,
 } from '../types';
 
-interface SampleSeat {
+export interface SampleSeat {
   row: string;
   number: number;
   name: string;
@@ -53,7 +53,7 @@ const refundBps = () => {
   return hoursLeft >= 24 ? 5000 : 0;
 };
 
-const buildBooking = (
+export const buildBooking = (
   uid: string,
   seats: SampleSeat[],
   couponCode: string,
@@ -91,6 +91,7 @@ const buildBooking = (
     vat,
     payable: Math.round((net + serviceFee + vat) / 100) * 100,
     refundBps: refundBps(),
+    userInfo: { email: 'customer@example.com' },
     eventInfo: {
       uid: 'event1',
       name: 'Dhaka Winter Concert',

@@ -15,10 +15,10 @@ import { PriceLines } from './PriceLines';
 
 interface Props {
   seat: BookingSeat;
-  refund: number;
+  refund: number | null;
   priceLabel: string;
   isPaid: boolean;
-  hasRefund: boolean;
+  canSelect: boolean;
 }
 
 export const SeatRow = ({
@@ -26,7 +26,7 @@ export const SeatRow = ({
   refund,
   priceLabel,
   isPaid,
-  hasRefund,
+  canSelect,
 }: Props) => {
   const [isOpen, { toggle }] = useDisclosure();
   const label = seatLabel(seat);
@@ -40,7 +40,7 @@ export const SeatRow = ({
       <Table.Tr onClick={toggle} style={{ cursor: 'pointer' }}>
         <Table.Td>
           <Group gap="xs" wrap="nowrap">
-            {isPaid && (
+            {canSelect && (
               <Box onClick={(event) => event.stopPropagation()}>
                 <Checkbox
                   aria-label={`Select ${label} to cancel`}
@@ -61,7 +61,7 @@ export const SeatRow = ({
           {ticket}
         </Table.Td>
         <Table.Td ta="right">{formatBdt(seat.net)}</Table.Td>
-        {hasRefund && (
+        {refund !== null && (
           <Table.Td ta="right">
             {isCancelled && (
               <Text span size="xs" c="dimmed" display="block">
