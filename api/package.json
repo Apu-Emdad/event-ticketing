@@ -23,11 +23,13 @@
     "test:debug": "node scripts/check-node.mjs && TZ=Asia/Dhaka vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "node scripts/check-node.mjs && prisma generate && TZ=Asia/Dhaka vitest run --config ./vitest.config.e2e.ts",
     "test:db": "node scripts/check-node.mjs && prisma generate && TZ=Asia/Dhaka vitest run --config ./vitest.config.db.ts",
+    "test:all": "yarn test && yarn test:e2e && yarn test:db",
     "prisma:generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:seed:big": "tsx prisma/seed-big.ts",
+    "answers": "TZ=Asia/Dhaka tsx scripts/answers.ts",
     "docker:deps": "docker compose up postgres redis migrate"
   },
   "dependencies": {

@@ -133,6 +133,13 @@ async function main() {
           SELECT ${event.id}, bs.seat_id, bs.booking_id
           FROM booking_seats bs JOIN bookings b ON b.id = bs.booking_id
           WHERE b.event_id = ${event.id} AND b.status = 'PAID'`;
+
+        // a paid seat already has its ticket
+        await tx.$executeRaw`
+          INSERT INTO tickets (uid, booking_seat_id, updated_at)
+          SELECT left(md5(random()::text), 12), bs.id, now()
+          FROM booking_seats bs JOIN bookings b ON b.id = bs.booking_id
+          WHERE b.event_id = ${event.id} AND b.status = 'PAID'`;
       },
       { timeout: 600_000 },
     );

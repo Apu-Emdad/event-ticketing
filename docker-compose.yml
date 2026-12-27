@@ -84,10 +84,8 @@ services:
 
   # same image as the api, only the command is different
   worker:
-    build:
-      context: ./api
-      target: runtime
     image: event-ticketing-api
+    pull_policy: never
     container_name: event-ticketing-worker
     command: ['node', 'dist/apps/worker/src/main.js']
     restart: unless-stopped

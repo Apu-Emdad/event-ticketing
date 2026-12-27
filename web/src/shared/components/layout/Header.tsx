@@ -11,11 +11,13 @@ import {
 } from '@mantine/core';
 import { IconChevronDown, IconLogout } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { authApi } from '@/features/auth/api/authApi';
 import { clearSession } from '@/features/auth/store/authSlice';
 import { NAV_ITEMS } from '@/shared/constants/navItems';
+import { ConfirmModal } from '../ui/ConfirmModal';
 import { Logo } from '../ui/Logo';
 
 export const Header = () => {
@@ -23,6 +25,7 @@ export const Header = () => {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
   const menuOrder = useMatches(
     { base: 1, xs: 0 },
     { getInitialValueInEffect: false },
@@ -91,7 +94,7 @@ export const Header = () => {
                 </Menu.Label>
                 <Menu.Item
                   leftSection={<IconLogout size={16} />}
-                  onClick={() => logout.mutate()}
+                  onClick={() => setIsLogoutOpen(true)}
                 >
                   Log out
                 </Menu.Item>
@@ -101,6 +104,14 @@ export const Header = () => {
         </Group>
       </Container>
       <Divider />
+      <ConfirmModal
+        opened={isLogoutOpen}
+        title="Log out?"
+        message="You will need to log in again."
+        confirmLabel="Log out"
+        onClose={() => setIsLogoutOpen(false)}
+        onConfirm={() => logout.mutate()}
+      />
     </Box>
   );
 };

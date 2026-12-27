@@ -64,6 +64,12 @@ export class HoldsService {
       throw new NotFoundException('Event not found');
     }
 
+    // a real coupon that does not apply (too low, ended) still allows the hold
+    const coupon = dto.couponCode?.toUpperCase();
+    if (coupon && !event.coupons.some((c) => c.code.toUpperCase() === coupon)) {
+      throw new BadRequestException('Coupon not found');
+    }
+
     const seats = await this.prisma.seat.findMany({
       where: {
         uid: { in: dto.seatUids },
