@@ -203,6 +203,7 @@ model Booking {
 
   @@unique([userId, idempotencyKey])
   @@index([eventId, paidAt])
+  @@index([eventId, heldAt])
   @@index([status, paidAt])
   @@map("bookings")
 }
