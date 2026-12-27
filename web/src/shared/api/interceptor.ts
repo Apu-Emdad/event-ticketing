@@ -8,8 +8,7 @@ declare module 'axios' {
   }
 }
 
-export const API_URL: string =
-  import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
+export const API_URL: string = import.meta.env.VITE_API_URL;
 
 export const axios = baseAxios.create({
   baseURL: API_URL,

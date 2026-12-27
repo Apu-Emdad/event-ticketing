@@ -249,6 +249,21 @@ describe('HoldsService', () => {
     await expect(hold(['D-2'])).resolves.toMatchObject({ status: 201 });
   });
 
+  it('rejects a coupon code the event does not have', async () => {
+    await expect(hold(X, 'STAGE51')).rejects.toMatchObject({
+      status: 400,
+      message: 'Coupon not found',
+    });
+    expect(tx.booking.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts the coupon code in any case', async () => {
+    await hold(X, 'stage15');
+    expect(tx.booking.create.mock.calls[0][0].data.appliedDiscount).toBe(
+      'COUPON',
+    );
+  });
+
   it('rejects seats of another venue', async () => {
     await expect(hold(['C-1', 'Z-1'])).rejects.toMatchObject({ status: 400 });
   });

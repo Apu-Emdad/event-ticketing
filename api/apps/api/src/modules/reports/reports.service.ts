@@ -68,13 +68,19 @@ export class ReportsService {
     const [days, sections, refunds] = await Promise.all([
       this.prisma.$queryRaw<DaySales[]>`
         SELECT to_char(d, 'YYYY-MM-DD') AS date,
-          count(b.id)::int AS bookings,
-          coalesce(sum(b.payable), 0)::int8 AS revenue
+          coalesce(s.bookings, 0)::int AS bookings,
+          coalesce(s.revenue, 0)::int8 AS revenue
         FROM generate_series(${query.from}::timestamp, ${query.to}::timestamp, interval '1 day') d
-        LEFT JOIN bookings b ON b.event_id = ${event.id}
-          AND b.paid_at >= d - interval '6 hours'
-          AND b.paid_at < d + interval '18 hours'
-        GROUP BY d
+        LEFT JOIN (
+          SELECT date_trunc('day', paid_at + interval '6 hours') AS day,
+            count(*) AS bookings,
+            sum(payable) AS revenue
+          FROM bookings
+          WHERE event_id = ${event.id}
+            AND paid_at >= ${query.from}::timestamp - interval '6 hours'
+            AND paid_at < ${query.to}::timestamp + interval '18 hours'
+          GROUP BY 1
+        ) s ON s.day = d
         ORDER BY d`,
 
       this.prisma.$queryRaw<SectionSales[]>`

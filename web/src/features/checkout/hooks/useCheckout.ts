@@ -12,9 +12,18 @@ export const useCheckout = (bookingUid: string) => {
   const query = useQuery({
     queryKey,
     queryFn: () => bookingsApi.getBooking(bookingUid),
-    // only the webhook ends a payment, so ask the server until it does
-    refetchInterval: ({ state }) =>
-      state.data?.booking?.payments[0]?.status === 'PENDING' && POLL_MS,
+    // a read during the webhook can mix old and new rows, so ask until the booking changes
+    refetchInterval: ({ state }) => {
+      const booking = state.data?.booking;
+      const payment = booking?.payments[0];
+      return (
+        (booking?.status === 'HELD' || booking?.status === 'EXPIRED') &&
+        !!payment &&
+        payment.status !== 'FAILED' &&
+        POLL_MS
+      );
+    },
+    refetchIntervalInBackground: true,
   });
 
   const start = useMutation({

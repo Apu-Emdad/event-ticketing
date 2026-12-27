@@ -39,4 +39,27 @@ describe('TicketsService', () => {
       skipDuplicates: true,
     });
   });
+
+  it('keeps going while a batch is full, so a backlog never blocks new tickets', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => ({
+      id: BigInt(i + 1),
+    }));
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce(full)
+      .mockResolvedValueOnce([{ id: 1001n }]);
+    const createMany = vi.fn();
+    const ticketsService = new TicketsService({
+      bookingSeat: { findMany },
+      ticket: { createMany },
+    } as unknown as PrismaService);
+
+    await ticketsService.createTickets();
+
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(createMany).toHaveBeenLastCalledWith({
+      data: [{ bookingSeatId: 1001n }],
+      skipDuplicates: true,
+    });
+  });
 });

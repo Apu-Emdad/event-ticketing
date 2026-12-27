@@ -62,7 +62,7 @@ export const CustomTable = <T,>({
       <Table.ScrollContainer
         minWidth={0}
         maxHeight={maxTableHeight}
-        scrollAreaProps={{ offsetScrollbars: false }}
+        scrollAreaProps={{ offsetScrollbars: false, scrollbarSize: 6 }}
       >
         <Table
           highlightOnHover

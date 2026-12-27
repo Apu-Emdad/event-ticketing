@@ -17,10 +17,12 @@ import {
   IconReceiptRefund,
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Booking } from '@/features/bookings/types';
 import { getErrorMessage } from '@/shared/api/interceptor';
 import { PageTop } from '@/shared/components/layout/PageTop';
+import { ConfirmModal } from '@/shared/components/ui/ConfirmModal';
 import { EmptyState } from '@/shared/components/ui/EmptyState';
 import { ErrorState } from '@/shared/components/ui/ErrorState';
 import { ROUTES } from '@/shared/constants/routes';
@@ -117,11 +119,13 @@ const CheckoutContent = ({
   start,
   choose,
 }: ContentProps) => {
+  const [isConfirming, setIsConfirming] = useState(false);
   const secondsLeft = useSecondsLeft(booking.expiresAt, clockOffset);
   const totalSeconds = dayjs(booking.expiresAt).diff(booking.heldAt, 'second');
   const payable = formatBdt(booking.payable);
   const payment = booking.payments[0];
-  const isPaying = payment?.status === 'PENDING';
+  // a succeeded payment can show here a moment before the booking turns paid
+  const isPaying = !!payment && payment.status !== 'FAILED';
   const isChosen =
     isPaying &&
     choose.variables?.paymentRef === payment.paymentRef &&
@@ -232,11 +236,19 @@ const CheckoutContent = ({
               size="md"
               fullWidth
               loading={start.isPending}
-              onClick={() => start.mutate()}
+              onClick={() => setIsConfirming(true)}
             >
               Pay {payable}
             </Button>
           )}
+          <ConfirmModal
+            opened={isConfirming}
+            title={`Pay ${payable}?`}
+            message="The payment page opens next. Your seats stay held while you pay."
+            confirmLabel={`Pay ${payable}`}
+            onClose={() => setIsConfirming(false)}
+            onConfirm={() => start.mutate()}
+          />
         </Paper>
       </Grid.Col>
     </Grid>

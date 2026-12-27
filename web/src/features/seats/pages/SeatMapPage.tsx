@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 import { getErrorMessage } from '@/shared/api/interceptor';
 import type { Result } from '@/shared/api/types';
+import { ConfirmModal } from '@/shared/components/ui/ConfirmModal';
 import { EmptyState } from '@/shared/components/ui/EmptyState';
 import { ErrorState } from '@/shared/components/ui/ErrorState';
 import { ROUTES } from '@/shared/constants/routes';
@@ -101,6 +102,7 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
     idempotencyKey: nanoid(),
   });
   const [isOverLimit, setIsOverLimit] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const hold = useMutation({
     mutationFn: seatsApi.hold,
@@ -145,50 +147,62 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
   };
 
   return (
-    <Grid gap="lg" pb={{ base: 300, md: 0 }}>
-      <Grid.Col span={{ base: 12, md: 8 }}>
-        <SeatGrid
-          sections={sections}
-          selected={isOwnHold ? selection.seatUids : seatUids}
-          onToggle={handleToggle}
-        />
-      </Grid.Col>
-      <Grid.Col span={{ base: 12, md: 4 }}>
-        <SelectionPanel
-          seats={isOwnHold ? picked : seats}
-          couponCode={selection.couponCode}
-          onCouponChange={(couponCode) => {
-            hold.reset();
-            setSelection({
-              ...selection,
-              couponCode,
-              idempotencyKey: nanoid(),
-            });
-          }}
-          maxSeats={eventInfo.maxSeatsPerBooking}
-          messages={[
-            ...(taken.length > 0
-              ? [
-                  `${taken.map((seat) => seat.label).join(', ')} was just taken by someone else.${seats.length > 0 ? ' Your other seats are still selected.' : ''}`,
-                ]
-              : []),
-            ...(isOverLimit
-              ? [`You can pick at most ${eventInfo.maxSeatsPerBooking} seats.`]
-              : []),
-            ...getHoldMessages(hold.error),
-          ]}
-          isHolding={isOwnHold}
-          onHold={() =>
-            hold.mutate({
-              eventUid: eventInfo.uid,
-              seatUids,
-              couponCode: selection.couponCode.trim(),
-              idempotencyKey: selection.idempotencyKey,
-            })
-          }
-        />
-      </Grid.Col>
-    </Grid>
+    <>
+      <Grid gap="lg" pb={{ base: 300, md: 0 }}>
+        <Grid.Col span={{ base: 12, md: 8 }}>
+          <SeatGrid
+            sections={sections}
+            selected={isOwnHold ? selection.seatUids : seatUids}
+            onToggle={handleToggle}
+          />
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 4 }}>
+          <SelectionPanel
+            seats={isOwnHold ? picked : seats}
+            couponCode={selection.couponCode}
+            onCouponChange={(couponCode) => {
+              hold.reset();
+              setSelection({
+                ...selection,
+                couponCode,
+                idempotencyKey: nanoid(),
+              });
+            }}
+            maxSeats={eventInfo.maxSeatsPerBooking}
+            messages={[
+              ...(taken.length > 0
+                ? [
+                    `${taken.map((seat) => seat.label).join(', ')} was just taken by someone else.${seats.length > 0 ? ' Your other seats are still selected.' : ''}`,
+                  ]
+                : []),
+              ...(isOverLimit
+                ? [
+                    `You can pick at most ${eventInfo.maxSeatsPerBooking} seats.`,
+                  ]
+                : []),
+              ...getHoldMessages(hold.error),
+            ]}
+            isHolding={isOwnHold}
+            onHold={() => setIsConfirming(true)}
+          />
+        </Grid.Col>
+      </Grid>
+      <ConfirmModal
+        opened={isConfirming}
+        title={`Hold ${seats.map((seat) => seat.label).join(', ')}?`}
+        message="These seats are kept for you while you pay. Nobody else can take them until your time ends."
+        confirmLabel="Hold seats"
+        onClose={() => setIsConfirming(false)}
+        onConfirm={() =>
+          hold.mutate({
+            eventUid: eventInfo.uid,
+            seatUids,
+            couponCode: selection.couponCode.trim(),
+            idempotencyKey: selection.idempotencyKey,
+          })
+        }
+      />
+    </>
   );
 };
 
