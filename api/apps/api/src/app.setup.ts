@@ -14,7 +14,12 @@ export function configureApp(app: NestExpressApplication): void {
   app.set('trust proxy', ['loopback', 'uniquelocal']);
   app.use(cookieParser());
   const webOrigin = config.get('WEB_ORIGIN', { infer: true });
-  app.enableCors({ origin: webOrigin, credentials: true });
+  // the web app reads the server time from Date for the hold countdown
+  app.enableCors({
+    origin: webOrigin,
+    credentials: true,
+    exposedHeaders: ['Date'],
+  });
   app.useWebSocketAdapter(new SocketAdapter(app, webOrigin));
   app.useGlobalPipes(
     new ValidationPipe({
