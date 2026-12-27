@@ -223,8 +223,41 @@ describe('Access rules (e2e)', () => {
     ]);
   });
 
-  it('TC-20: a customer gets 403 on a report', async () => {
-    await get('/reports/events', customerA).expect(403);
+  const range = '?from=2027-01-01&to=2027-01-15';
+
+  it.each([
+    '/reports/events',
+    `/reports/events/event-a/sales${range}`,
+    `/reports/events/event-a/bookings${range}`,
+  ])('TC-20: a customer gets 403 on %s', async (path) => {
+    await get(path, customerA).expect(403);
+  });
+
+  it.each(['sales', 'bookings'])(
+    "an organizer gets 404 on the %s report of another organizer's event",
+    async (report) => {
+      await get(`/reports/events/event-a/${report}${range}`, organizerB).expect(
+        404,
+      );
+    },
+  );
+
+  it.each([
+    '?from=2027-01-01',
+    '?from=2027-1-1&to=2027-01-15',
+    '?from=2027-W01-1&to=2027-01-15',
+    '?from=2027-01-15&to=2027-01-01',
+    '?from=2026-01-01&to=2027-01-15',
+  ])('rejects the date range %s', async (query) => {
+    await get(`/reports/events/event-a/sales${query}`, organizerA).expect(400);
+  });
+
+  // 404, not 400: the empty filters pass the check and reach the event lookup
+  it('accepts an empty status and email, like the dashboard sends for all', async () => {
+    await get(
+      `/reports/events/event-a/bookings${range}&status=&email=`,
+      organizerB,
+    ).expect(404);
   });
 
   it('a customer lists only their own bookings', async () => {

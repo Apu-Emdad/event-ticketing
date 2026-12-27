@@ -62,6 +62,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      TZ: Asia/Dhaka
     ports:
       - '${PORT}:${PORT}'
     depends_on:
@@ -95,6 +96,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      TZ: Asia/Dhaka
     depends_on:
       migrate:
         condition: service_completed_successfully
