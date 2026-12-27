@@ -1,9 +1,7 @@
 import { Divider, Group, Stack, Text } from '@mantine/core';
+import { PriceLines } from '@/features/bookings/components/PriceLines';
 import type { Booking } from '@/features/bookings/types';
-import { formatBdt } from '@/shared/utils/format';
-
-const minus = (amount: number) =>
-  amount > 0 ? `−${formatBdt(amount)}` : formatBdt(0);
+import { formatBdt, formatMinus } from '@/shared/utils/format';
 
 export const PriceBreakdown = ({ booking }: { booking: Booking }) => {
   const { couponCode, appliedDiscount } = booking;
@@ -15,20 +13,15 @@ export const PriceBreakdown = ({ booking }: { booking: Booking }) => {
 
   const lines = [
     { label: 'Gross', value: formatBdt(booking.gross) },
-    { label: 'Early bird', value: minus(booking.earlyBird) },
-    { label: discountLabel, value: minus(booking.discount) },
+    { label: 'Early bird', value: formatMinus(booking.earlyBird) },
+    { label: discountLabel, value: formatMinus(booking.discount) },
     { label: 'Service fee', value: formatBdt(booking.serviceFee) },
     { label: 'VAT', value: formatBdt(booking.vat) },
   ];
 
   return (
     <Stack gap="xs" style={{ fontVariantNumeric: 'tabular-nums' }}>
-      {lines.map(({ label, value }) => (
-        <Group key={label} justify="space-between">
-          <Text c="dimmed">{label}</Text>
-          <Text>{value}</Text>
-        </Group>
-      ))}
+      <PriceLines lines={lines} />
       {couponCode && appliedDiscount !== 'COUPON' && (
         <Text size="sm" c="dimmed">
           {appliedDiscount === 'GROUP'

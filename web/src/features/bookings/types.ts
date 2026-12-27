@@ -11,12 +11,17 @@ export interface Payment {
 export interface BookingSeat {
   uid: string;
   price: number;
+  earlyBird: number;
+  net: number;
+  cancelledAt: string | null;
+  refund: number | null;
   seatInfo: {
     uid: string;
     row: string;
     number: number;
     sectionInfo: { name: string };
   };
+  ticketInfo: { uid: string } | null;
 }
 
 export interface Booking {
@@ -24,6 +29,7 @@ export interface Booking {
   status: BookingStatus;
   heldAt: string;
   expiresAt: string;
+  paidAt: string | null;
   couponCode: string | null;
   appliedDiscount: 'NONE' | 'GROUP' | 'COUPON';
   gross: number;
@@ -32,6 +38,7 @@ export interface Booking {
   serviceFee: number;
   vat: number;
   payable: number;
+  refundBps: number;
   eventInfo: { uid: string; name: string; startsAt: string };
   seats: BookingSeat[];
   payments: Payment[];
@@ -40,4 +47,15 @@ export interface Booking {
 export interface BookingResult {
   booking: Booking | null;
   clockOffset: number;
+}
+
+export interface BookingList {
+  total: number;
+  bookings: Booking[];
+  clockOffset: number;
+}
+
+export interface CancelParams {
+  bookingUid: string;
+  seatUids: string[];
 }

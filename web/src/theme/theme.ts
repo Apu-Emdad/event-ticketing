@@ -1,5 +1,6 @@
 import {
   Badge,
+  Checkbox,
   createTheme,
   Input,
   type CSSVariablesResolver,
@@ -32,6 +33,10 @@ export const theme = createTheme({
   radius: { md: '8px', lg: '12px' },
   components: {
     Badge: Badge.extend({ styles: { root: { textTransform: 'none' } } }),
+    // 3:1 contrast on the empty box
+    Checkbox: Checkbox.extend({
+      styles: { root: { '--mantine-color-gray-4': 'var(--app-field)' } },
+    }),
     // 3:1 contrast on field borders
     Input: Input.extend({
       styles: (_theme, props) => ({
