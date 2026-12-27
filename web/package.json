@@ -31,6 +31,7 @@
     "react-redux": "^9.3.0",
     "react-router": "^8.5.0",
     "redux-persist": "^6.0.0",
+    "socket.io-client": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

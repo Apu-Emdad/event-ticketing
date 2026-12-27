@@ -9,5 +9,4 @@ export const STATUS_LABELS = {
   EXPIRED: 'Expired',
   CANCELLED: 'Cancelled',
   REFUND_DUE: 'Refund due',
-  AMOUNT_MISMATCH: 'Wrong amount',
 };

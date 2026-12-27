@@ -16,7 +16,10 @@ import { BookingModal } from './BookingModal';
 import { ReportCard } from './ReportCard';
 
 export const BookingList = ({ filters, setFilters }: FilterProps) => {
-  const { data, isPending, isError, refetch } = useReportBookings(filters);
+  const { data, isPending, isError, isPlaceholderData, refetch } =
+    useReportBookings(filters);
+  const { cursors } = filters;
+  const nextCursor = data?.nextCursor;
   const [selected, setSelected] = useState<Booking | null>(null);
 
   return (
@@ -35,10 +38,18 @@ export const BookingList = ({ filters, setFilters }: FilterProps) => {
         emptyTitle="No bookings found"
         emptyDescription="Try other dates, another email or another status."
         pagination={{
-          page: filters.page,
+          page: cursors.length,
           pageSize: PAGE_SIZE,
           total: data?.total ?? 0,
-          onChange: (page) => setFilters((prev) => ({ ...prev, page })),
+          hasNext: !!nextCursor && !isPlaceholderData,
+          onPrevious: () =>
+            setFilters((prev) => ({ ...prev, cursors: cursors.slice(0, -1) })),
+          onNext: () =>
+            nextCursor &&
+            setFilters((prev) => ({
+              ...prev,
+              cursors: [...cursors, nextCursor],
+            })),
         }}
       />
       {selected && (

@@ -1,11 +1,16 @@
 export type BookingStatus =
-  'HELD' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'REFUND_DUE' | 'AMOUNT_MISMATCH';
+  'HELD' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'REFUND_DUE';
 
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
 
 export interface Payment {
   paymentRef: string;
   status: PaymentStatus;
+}
+
+export interface WebhookEvent {
+  outcome: string;
+  rawBody: string;
 }
 
 export interface BookingSeat {
@@ -43,6 +48,7 @@ export interface Booking {
   eventInfo: { uid: string; name: string; startsAt: string };
   seats: BookingSeat[];
   payments: Payment[];
+  webhookEvents?: WebhookEvent[];
 }
 
 export interface BookingResult {

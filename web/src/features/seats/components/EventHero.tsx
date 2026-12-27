@@ -39,7 +39,7 @@ export const EventHero = ({ event }: { event: EventInfo }) => {
         </Group>
         <Group gap="xs">
           <IconMapPin size={18} aria-hidden />
-          {event.venueName}
+          {event.venueInfo.name}
         </Group>
       </Group>
     </Paper>

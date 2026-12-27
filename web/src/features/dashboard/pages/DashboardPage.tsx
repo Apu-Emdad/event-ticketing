@@ -40,7 +40,7 @@ const Dashboard = ({ events }: { events: ReportEvent[] }) => {
     to: toDhaka().format('YYYY-MM-DD'),
     email: '',
     status: '',
-    page: 1,
+    cursors: [''],
   }));
 
   return (

@@ -8,6 +8,7 @@ import {
   Text,
 } from '@mantine/core';
 import dayjs from 'dayjs';
+import { getErrorMessage } from '@/shared/api/interceptor';
 import {
   CustomTable,
   type TableHeader,
@@ -20,7 +21,7 @@ import type { DashboardFilters, DaySales, SectionSales } from '../types';
 import { ReportCard } from './ReportCard';
 
 export const SalesReport = ({ filters }: { filters: DashboardFilters }) => {
-  const { data, isPending, refetch } = useSales(filters);
+  const { data, isPending, error, refetch } = useSales(filters);
 
   if (isPending) {
     return (
@@ -34,7 +35,7 @@ export const SalesReport = ({ filters }: { filters: DashboardFilters }) => {
     return (
       <Paper withBorder radius="lg">
         <ErrorState
-          message="We could not load the report."
+          message={getErrorMessage(error)}
           onRetry={() => refetch()}
         />
       </Paper>

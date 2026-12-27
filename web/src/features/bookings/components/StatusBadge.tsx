@@ -1,6 +1,5 @@
 import { Badge } from '@mantine/core';
 import {
-  IconAlertTriangle,
   IconCheck,
   IconClock,
   IconReceiptRefund,
@@ -35,7 +34,6 @@ const STATUSES: Record<
     c: 'dimmed',
     bg: 'var(--app-off)',
   },
-  AMOUNT_MISMATCH: { Icon: IconAlertTriangle, c: 'red.9', bg: 'red.0' },
 };
 
 interface Props {

@@ -1,6 +1,7 @@
-import { chooseSampleResult, startSamplePayment } from './samplePayments';
+import { axios } from '@/shared/api/interceptor';
+import type { GatewayParams } from '../types';
 
 export const paymentsApi = {
-  start: startSamplePayment,
-  choose: chooseSampleResult,
+  start: (bookingUid: string) => axios.post('/payments', { bookingUid }),
+  choose: (params: GatewayParams) => axios.post('/gateway/pay', params),
 };

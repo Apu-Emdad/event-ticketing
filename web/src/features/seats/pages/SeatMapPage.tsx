@@ -2,8 +2,11 @@ import { Alert, Box, Grid, Paper, Skeleton } from '@mantine/core';
 import { nanoid } from '@reduxjs/toolkit';
 import { IconPlugConnectedX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
+import { getErrorMessage } from '@/shared/api/interceptor';
+import type { Result } from '@/shared/api/types';
 import { EmptyState } from '@/shared/components/ui/EmptyState';
 import { ErrorState } from '@/shared/components/ui/ErrorState';
 import { ROUTES } from '@/shared/constants/routes';
@@ -11,21 +14,43 @@ import { seatsApi } from '../api/seatsApi';
 import { EventHero } from '../components/EventHero';
 import { SeatGrid } from '../components/SeatGrid';
 import { SelectionPanel } from '../components/SelectionPanel';
-import { useSeatMap } from '../hooks/useSeatMap';
-import { HoldError, type Seat, type SeatMap } from '../types';
+import { useEvents, useSeatMap } from '../hooks/useSeatMap';
+import type { Seat, SeatMap, Violation } from '../types';
 
 export const SeatMapPage = () => {
-  const { data, isPending, isError, refetch, online } = useSeatMap();
+  const { data: events, isPending, refetch } = useEvents();
 
-  if (isPending) {
-    return (
-      <Box role="status" aria-label="Loading seats">
-        <Skeleton h={150} radius="lg" mb="md" />
-        <Skeleton h={420} radius="lg" />
-      </Box>
-    );
-  }
-  if (isError && !data) {
+  if (isPending) return <SeatsLoader />;
+  // the API sends the next event first
+  if (events?.length) return <EventSeats eventUid={events[0].uid} />;
+  return (
+    <Paper withBorder radius="lg">
+      {events ? (
+        <EmptyState title="No events are on sale" />
+      ) : (
+        <ErrorState
+          message="We could not load the event."
+          onRetry={() => refetch()}
+        />
+      )}
+    </Paper>
+  );
+};
+
+const SeatsLoader = () => {
+  return (
+    <Box role="status" aria-label="Loading seats">
+      <Skeleton h={150} radius="lg" mb="md" />
+      <Skeleton h={420} radius="lg" />
+    </Box>
+  );
+};
+
+const EventSeats = ({ eventUid }: { eventUid: string }) => {
+  const { data, isPending, refetch, online } = useSeatMap(eventUid);
+
+  if (isPending) return <SeatsLoader />;
+  if (!data) {
     return (
       <Paper withBorder radius="lg">
         <ErrorState
@@ -40,7 +65,7 @@ export const SeatMapPage = () => {
 
   return (
     <>
-      <EventHero event={data.event} />
+      <EventHero event={data.eventInfo} />
       {!online && (
         <Alert
           role="status"
@@ -68,7 +93,7 @@ export const SeatMapPage = () => {
 
 const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
   const navigate = useNavigate();
-  const { event, sections } = seatMap;
+  const { eventInfo, sections } = seatMap;
   // the key changes with the selection, so a retry of the same one is one hold
   const [selection, setSelection] = useState({
     seatUids: [] as string[],
@@ -104,7 +129,7 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
   const handleToggle = (seat: Seat) => {
     if (seat.status !== 'FREE' || isOwnHold) return;
     const isSelected = seatUids.includes(seat.uid);
-    if (!isSelected && seatUids.length >= event.maxSeatsPerBooking) {
+    if (!isSelected && seatUids.length >= eventInfo.maxSeatsPerBooking) {
       setIsOverLimit(true);
       return;
     }
@@ -140,7 +165,7 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
               idempotencyKey: nanoid(),
             });
           }}
-          maxSeats={event.maxSeatsPerBooking}
+          maxSeats={eventInfo.maxSeatsPerBooking}
           messages={[
             ...(taken.length > 0
               ? [
@@ -148,14 +173,14 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
                 ]
               : []),
             ...(isOverLimit
-              ? [`You can pick at most ${event.maxSeatsPerBooking} seats.`]
+              ? [`You can pick at most ${eventInfo.maxSeatsPerBooking} seats.`]
               : []),
             ...getHoldMessages(hold.error),
           ]}
           isHolding={isOwnHold}
           onHold={() =>
             hold.mutate({
-              eventUid: event.uid,
+              eventUid: eventInfo.uid,
               seatUids,
               couponCode: selection.couponCode.trim(),
               idempotencyKey: selection.idempotencyKey,
@@ -169,8 +194,12 @@ const SeatPicker = ({ seatMap }: { seatMap: SeatMap }) => {
 
 const getHoldMessages = (error: Error | null): string[] => {
   if (!error) return [];
-  if (error instanceof HoldError) {
-    return error.violations.map((violation) => violation.message);
-  }
-  return ['We could not hold your seats. Please try again.'];
+  const violations =
+    isAxiosError<Result<Violation[] | undefined>>(error) &&
+    error.response?.data.data;
+  if (!violations) return [getErrorMessage(error)];
+  return violations.map(
+    ({ message, seats }) =>
+      `${message}: ${seats.map((seat) => seat.label).join(', ')}`,
+  );
 };

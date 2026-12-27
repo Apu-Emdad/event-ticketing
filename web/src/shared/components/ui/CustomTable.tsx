@@ -1,4 +1,4 @@
-import { Group, Pagination, Table, Text } from '@mantine/core';
+import { Button, Group, Table, Text } from '@mantine/core';
 import type { CSSProperties, ReactNode } from 'react';
 import { EmptyState } from './EmptyState';
 import { ErrorState } from './ErrorState';
@@ -15,7 +15,9 @@ interface TablePagination {
   page: number;
   pageSize: number;
   total: number;
-  onChange: (page: number) => void;
+  hasNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
 }
 
 interface Props<T> {
@@ -109,11 +111,24 @@ export const CustomTable = <T,>({
           <Text size="sm" c="dimmed">
             Page {pagination.page} of {totalPages}
           </Text>
-          <Pagination
-            value={pagination.page}
-            total={totalPages}
-            onChange={pagination.onChange}
-          />
+          <Group gap="xs">
+            <Button
+              variant="default"
+              size="xs"
+              disabled={pagination.page === 1}
+              onClick={pagination.onPrevious}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="default"
+              size="xs"
+              disabled={!pagination.hasNext}
+              onClick={pagination.onNext}
+            >
+              Next
+            </Button>
+          </Group>
         </Group>
       )}
     </>
