@@ -14,7 +14,17 @@ export const BOOKING_SELECT = {
   serviceFee: true,
   vat: true,
   payable: true,
-  eventInfo: { select: { uid: true, name: true, startsAt: true } },
+  eventInfo: {
+    select: {
+      uid: true,
+      name: true,
+      startsAt: true,
+      refundTiers: {
+        orderBy: { minHoursBefore: 'desc' },
+        select: { minHoursBefore: true, percentBps: true },
+      },
+    },
+  },
   userInfo: { select: { uid: true, userName: true, email: true } },
   payments: {
     orderBy: { id: 'desc' },

@@ -125,10 +125,12 @@ export interface RefundTier {
 
 // tiers must be ordered from most hours to least; below all tiers the refund is 0
 export const refundPercentBps = (
-  tiers: RefundTier[],
-  eventStart: Dayjs,
-  at: Dayjs,
+  event: { startsAt: Date; refundTiers: RefundTier[] },
+  at: Dayjs = dayjs(),
 ) => {
-  const hoursLeft = eventStart.diff(at, 'hour', true);
-  return tiers.find((t) => hoursLeft >= t.minHoursBefore)?.percentBps ?? 0;
+  const hoursLeft = dayjs(event.startsAt).diff(at, 'hour', true);
+  return (
+    event.refundTiers.find((t) => hoursLeft >= t.minHoursBefore)?.percentBps ??
+    0
+  );
 };

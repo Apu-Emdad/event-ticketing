@@ -64,6 +64,12 @@ export const createHall = async (
       serviceFeeMin: 4_000,
       serviceFeeMax: 15_000,
       vatBps: 500,
+      refundTiers: {
+        create: [
+          { minHoursBefore: 72, percentBps: 9000 },
+          { minHoursBefore: 24, percentBps: 5000 },
+        ],
+      },
     },
   });
 

@@ -118,20 +118,20 @@ describe('refunds', () => {
   const g3 = priced[4].net;
 
   it('TC-13: 90% at exactly 72 hours', () => {
-    const bps = refundPercentBps(REFUND_TIERS, start, dayjs('2027-01-12T19:00:00+06:00'));
+    const bps = refundPercentBps({ startsAt: start.toDate(), refundTiers: REFUND_TIERS }, dayjs('2027-01-12T19:00:00+06:00'));
     expect(bps).toBe(9000);
     expect(percentHalfUp(c1, bps)).toBe(bdt(1636.05));
     expect(percentHalfUp(g3, bps)).toBe(bdt(927.1));
   });
 
   it('TC-13: 50% one second later', () => {
-    const bps = refundPercentBps(REFUND_TIERS, start, dayjs('2027-01-12T19:00:01+06:00'));
+    const bps = refundPercentBps({ startsAt: start.toDate(), refundTiers: REFUND_TIERS }, dayjs('2027-01-12T19:00:01+06:00'));
     expect(bps).toBe(5000);
     expect(percentHalfUp(c1, bps)).toBe(bdt(908.92));
     expect(percentHalfUp(g3, bps)).toBe(bdt(515.06));
   });
 
   it('0% inside 24 hours', () => {
-    expect(refundPercentBps(REFUND_TIERS, start, dayjs('2027-01-14T19:00:01+06:00'))).toBe(0);
+    expect(refundPercentBps({ startsAt: start.toDate(), refundTiers: REFUND_TIERS }, dayjs('2027-01-14T19:00:01+06:00'))).toBe(0);
   });
 });

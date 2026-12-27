@@ -1,5 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import dayjs from 'dayjs';
 import request from 'supertest';
 import { configureApp } from '../apps/api/src/app.setup.js';
 import { ROLE, type RoleName } from '@app/common/constants/roles.js';
@@ -30,9 +31,11 @@ const pick = (row: Row, select: Row): Row =>
   );
 
 const fakeTable = (rows: Row[]) => {
-  const findMany = async ({ where, select }: { where: Row; select: Row }) =>
-    rows.filter((row) => matches(row, where)).map((row) => pick(row, select));
-  const findOne = async (args: { where: Row; select: Row }) =>
+  const findMany = async ({ where, select }: { where: Row; select?: Row }) =>
+    rows
+      .filter((row) => matches(row, where))
+      .map((row) => (select ? pick(row, select) : row));
+  const findOne = async (args: { where: Row; select?: Row }) =>
     (await findMany(args))[0] ?? null;
 
   return {
@@ -56,8 +59,20 @@ const customerB = user(2n, 'customer-b', ROLE.CUSTOMER);
 const organizerA = user(3n, 'organizer-a', ROLE.ORGANIZER);
 const organizerB = user(4n, 'organizer-b', ROLE.ORGANIZER);
 
-const eventA = { uid: 'event-a', organizerId: organizerA.id };
-const eventB = { uid: 'event-b', organizerId: organizerB.id };
+const refund = {
+  startsAt: dayjs().add(80, 'hour').toDate(),
+  refundTiers: [{ minHoursBefore: 72, percentBps: 9000 }],
+};
+const eventA = {
+  ...refund,
+  uid: 'event-a',
+  organizerId: organizerA.id,
+};
+const eventB = {
+  ...refund,
+  uid: 'event-b',
+  organizerId: organizerB.id,
+};
 
 const bookingA = {
   uid: 'booking-a',
@@ -79,6 +94,10 @@ describe('Access rules (e2e)', () => {
     const moduleFixture = await testModule()
       .overrideProvider(PrismaService)
       .useValue({
+        $queryRaw: async () => [],
+        $transaction(run: (tx: unknown) => unknown) {
+          return run(this);
+        },
         user: fakeTable([customerA, customerB, organizerA, organizerB]),
         booking: fakeTable([bookingA, bookingB]),
         event: fakeTable([eventA, eventB]),
@@ -97,14 +116,23 @@ describe('Access rules (e2e)', () => {
     await app.close();
   });
 
-  const get = (path: string, as: typeof customerA) => {
+  const bearer = (as: typeof customerA) => {
     const token = app
       .get(JwtService)
       .sign({ sub: as.uid, userName: as.userName, role: as.role });
-    return request(app.getHttpServer())
-      .get(`/api${path}`)
-      .set('Authorization', `Bearer ${token}`);
+    return `Bearer ${token}`;
   };
+
+  const get = (path: string, as: typeof customerA) =>
+    request(app.getHttpServer())
+      .get(`/api${path}`)
+      .set('Authorization', bearer(as));
+
+  const cancel = (as: typeof customerA, seatUids = ['seat-a']) =>
+    request(app.getHttpServer())
+      .post('/api/bookings/booking-a/cancel')
+      .set('Authorization', bearer(as))
+      .send({ seatUids });
 
   it.each(['/bookings', '/bookings/booking-a', '/reports/events'])(
     'GET %s needs a login',
@@ -115,13 +143,19 @@ describe('Access rules (e2e)', () => {
 
   it('a customer opens their own booking', async () => {
     const res = await get('/bookings/booking-a', customerA).expect(200);
-    expect(res.body.data.uid).toBe('booking-a');
+    expect(res.body.data).toMatchObject({ uid: 'booking-a', refundBps: 9000 });
   });
 
   it("TC-20: another customer's booking looks like a missing one", async () => {
     const other = await get('/bookings/booking-a', customerB).expect(404);
     const missing = await get('/bookings/no-such', customerB).expect(404);
     expect(other.body.message).toBe(missing.body.message);
+  });
+
+  it('only the owner can cancel seats', async () => {
+    await cancel(customerB).expect(404);
+    await cancel(organizerA).expect(403);
+    await cancel(customerA, []).expect(400);
   });
 
   it('TC-20: a customer gets 403 on a report', async () => {
