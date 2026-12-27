@@ -1,10 +1,12 @@
 import { Alert, Box, Group, Modal, Text } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
+import { bookingsApi } from '@/features/bookings/api/bookingsApi';
 import { Receipt } from '@/features/bookings/components/Receipt';
 import { SeatsTable } from '@/features/bookings/components/SeatsTable';
 import { StatusBadge } from '@/features/bookings/components/StatusBadge';
 import type { Booking } from '@/features/bookings/types';
-import { formatEventTime } from '@/shared/utils/format';
+import { formatBdt, formatEventTime } from '@/shared/utils/format';
 
 interface Props {
   booking: Booking;
@@ -13,6 +15,13 @@ interface Props {
 
 export const BookingModal = ({ booking, onClose }: Props) => {
   const { uid, status, userInfo, heldAt } = booking;
+  const { data } = useQuery({
+    queryKey: ['booking', uid],
+    queryFn: () => bookingsApi.getBooking(uid),
+  });
+  const wrongPayment = data?.booking?.webhookEvents?.find(
+    (event) => event.outcome === 'AMOUNT_MISMATCH',
+  );
 
   return (
     <Modal
@@ -32,10 +41,12 @@ export const BookingModal = ({ booking, onClose }: Props) => {
         <Text c="dimmed" mb="sm" style={{ overflowWrap: 'anywhere' }}>
           {userInfo.email}, {formatEventTime(heldAt)} (Dhaka)
         </Text>
-        {status === 'AMOUNT_MISMATCH' && (
+        {wrongPayment && (
           <Alert color="red" icon={<IconAlertTriangle />} mb="sm">
-            The paid amount was not the same as the price, so the booking was
-            not confirmed.
+            A payment of{' '}
+            {formatBdt(JSON.parse(wrongPayment.rawBody).amount * 100)} arrived,
+            but the price is {formatBdt(booking.payable)}, so the payment was
+            not accepted.
           </Alert>
         )}
         <SeatsTable

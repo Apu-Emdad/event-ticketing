@@ -2,6 +2,7 @@ export type SeatStatus = 'FREE' | 'HELD' | 'SOLD';
 
 export interface Seat {
   uid: string;
+  row: string;
   number: number;
   status: SeatStatus;
 }
@@ -21,19 +22,24 @@ export interface Section {
 export interface EventInfo {
   uid: string;
   name: string;
-  venueName: string;
   startsAt: string;
   maxSeatsPerBooking: number;
+  venueInfo: { name: string };
 }
 
 export interface SeatMap {
-  event: EventInfo;
+  version: number;
+  eventInfo: EventInfo;
   sections: Section[];
 }
 
-export interface SeatChange {
-  seatUid: string;
-  status: SeatStatus;
+export interface SeatMapResponse extends Omit<SeatMap, 'sections'> {
+  sections: (Omit<Section, 'rows'> & { seats: Seat[] })[];
+}
+
+export interface SeatUpdate {
+  version: number;
+  changes: { seatUid: string; status: SeatStatus }[];
 }
 
 export interface HoldParams {
@@ -45,17 +51,6 @@ export interface HoldParams {
 
 export interface Violation {
   rule: 'MAX_SEATS' | 'LONELY_SEAT' | 'SEAT_TAKEN';
-  seatUids: string[];
+  seats: { uid: string; label: string }[];
   message: string;
-}
-
-export class HoldError extends Error {
-  constructor(readonly violations: Violation[]) {
-    super('These seats can not be held');
-  }
-}
-
-export interface SeatListener {
-  onChange: (changes: SeatChange[]) => void;
-  onConnection: (online: boolean) => void;
 }

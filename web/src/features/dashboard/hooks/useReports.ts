@@ -15,12 +15,20 @@ export const useSales = ({ eventUid, from, to }: DashboardFilters) =>
     placeholderData: keepPreviousData,
   });
 
-export const useReportBookings = (filters: DashboardFilters) => {
+export const useReportBookings = ({
+  cursors,
+  ...filters
+}: DashboardFilters) => {
   const [email] = useDebouncedValue(filters.email, 300);
-  const params = { ...filters, email };
+  const params = {
+    ...filters,
+    email,
+    cursor: cursors[cursors.length - 1],
+    pageSize: PAGE_SIZE,
+  };
   return useQuery({
     queryKey: ['report-bookings', params],
-    queryFn: () => reportsApi.getBookings(params, PAGE_SIZE),
+    queryFn: () => reportsApi.getBookings(params),
     placeholderData: keepPreviousData,
   });
 };

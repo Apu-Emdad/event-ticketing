@@ -33,7 +33,15 @@ export interface Sales {
 export interface DashboardFilters extends SalesParams {
   email: string;
   status: string;
-  page: number;
+  // one cursor per opened page, the last one is the current page
+  cursors: string[];
+}
+
+export interface ReportBookingsParams extends SalesParams {
+  email: string;
+  status: string;
+  cursor: string;
+  pageSize: number;
 }
 
 export interface FilterProps {
@@ -44,4 +52,5 @@ export interface FilterProps {
 export interface ReportBookingList {
   total: number;
   bookings: Booking[];
+  nextCursor: string | null;
 }

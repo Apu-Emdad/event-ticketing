@@ -15,11 +15,12 @@ export const BookingFilters = ({ filters, setFilters }: FilterProps) => {
         type="search"
         aria-label="Search by email"
         placeholder="Search by email"
+        maxLength={100}
         leftSection={<IconSearch size={18} aria-hidden />}
         value={filters.email}
         onChange={(event) => {
           const email = event.currentTarget.value;
-          setFilters((prev) => ({ ...prev, email, page: 1 }));
+          setFilters((prev) => ({ ...prev, email, cursors: [''] }));
         }}
         w={{ base: '100%', sm: 240 }}
       />
@@ -28,7 +29,11 @@ export const BookingFilters = ({ filters, setFilters }: FilterProps) => {
         data={STATUS_OPTIONS}
         value={filters.status}
         onChange={(status) =>
-          setFilters((prev) => ({ ...prev, status: status ?? '', page: 1 }))
+          setFilters((prev) => ({
+            ...prev,
+            status: status ?? '',
+            cursors: [''],
+          }))
         }
         allowDeselect={false}
         w={{ base: '100%', sm: 210 }}

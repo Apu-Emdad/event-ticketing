@@ -14,7 +14,8 @@ export const ReportFilters = ({ events, filters, setFilters }: Props) => {
 
   const handleDates = ([from, to]: [string | null, string | null]) => {
     setFirstDay(to ? null : from);
-    if (from && to) setFilters((prev) => ({ ...prev, from, to, page: 1 }));
+    if (from && to)
+      setFilters((prev) => ({ ...prev, from, to, cursors: [''] }));
   };
 
   return (
@@ -24,7 +25,8 @@ export const ReportFilters = ({ events, filters, setFilters }: Props) => {
         data={events.map(({ uid, name }) => ({ value: uid, label: name }))}
         value={filters.eventUid}
         onChange={(eventUid) =>
-          eventUid && setFilters((prev) => ({ ...prev, eventUid, page: 1 }))
+          eventUid &&
+          setFilters((prev) => ({ ...prev, eventUid, cursors: [''] }))
         }
         allowDeselect={false}
         w={{ base: '100%', sm: 220 }}
