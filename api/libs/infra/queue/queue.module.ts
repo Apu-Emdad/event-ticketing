@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '@app/common/config/env.js';
 
 export const TICKETS_QUEUE = 'tickets';
+export const HOLDS_QUEUE = 'holds';
 
 @Global()
 @Module({
@@ -19,7 +20,7 @@ export const TICKETS_QUEUE = 'tickets';
         defaultJobOptions: { removeOnComplete: true, removeOnFail: 100 },
       }),
     }),
-    BullModule.registerQueue({ name: TICKETS_QUEUE }),
+    BullModule.registerQueue({ name: TICKETS_QUEUE }, { name: HOLDS_QUEUE }),
   ],
   exports: [BullModule],
 })

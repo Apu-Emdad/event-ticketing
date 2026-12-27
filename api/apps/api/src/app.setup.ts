@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { API_PREFIX } from '@app/common/constants/api.js';
 import type { Env } from '@app/common/config/env.js';
+import { SocketAdapter } from './socket.adapter.js';
 
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
@@ -12,10 +13,9 @@ export function configureApp(app: NestExpressApplication): void {
   // trust X-Forwarded-For only from private proxies
   app.set('trust proxy', ['loopback', 'uniquelocal']);
   app.use(cookieParser());
-  app.enableCors({
-    origin: config.get('WEB_ORIGIN', { infer: true }),
-    credentials: true,
-  });
+  const webOrigin = config.get('WEB_ORIGIN', { infer: true });
+  app.enableCors({ origin: webOrigin, credentials: true });
+  app.useWebSocketAdapter(new SocketAdapter(app, webOrigin));
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

@@ -12,6 +12,7 @@ import { TokenModule } from '@app/infra/token/token.module.js';
 import { AuthGuard } from '@app/common/guards/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BookingsModule } from './modules/bookings/bookings.module.js';
+import { EventsModule } from './modules/events/events.module.js';
 import { GatewayModule } from './modules/gateway/gateway.module.js';
 import { HoldsModule } from './modules/holds/holds.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
@@ -34,6 +35,7 @@ import { RolesGuard } from '@app/common/guards/roles.guard.js';
     ErrorLoggerModule,
     AuthModule,
     BookingsModule,
+    EventsModule,
     GatewayModule,
     HealthModule,
     HoldsModule,

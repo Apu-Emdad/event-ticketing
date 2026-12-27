@@ -10,6 +10,7 @@ import { ROLE } from '@app/common/constants/roles.js';
 import type { Result } from '@app/common/interfaces/result.interface.js';
 import type { Prisma } from '@app/infra/generated/prisma/client.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 import type { AuthUser } from '@app/common/interfaces/auth-user.interface.js';
 import { percentHalfUp, refundPercentBps } from '../pricing/pricing.engine.js';
 import { BookingsQueryDto, CancelSeatsDto } from './bookings.dto.js';
@@ -24,7 +25,10 @@ const withRefundBps = (
 
 @Injectable()
 export class BookingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly seatUpdates: SeatUpdatesService,
+  ) {}
 
   async getMyBookings(
     query: BookingsQueryDto,
@@ -155,6 +159,14 @@ export class BookingsService {
         select: BOOKING_SELECT,
       });
     });
+
+    this.seatUpdates.publish(
+      cancelled.eventInfo.uid,
+      cancelled.seats
+        .filter((seat) => dto.seatUids.includes(seat.uid))
+        .map((seat) => seat.seatInfo.uid),
+      'FREE',
+    );
 
     return {
       status: HttpStatus.OK,

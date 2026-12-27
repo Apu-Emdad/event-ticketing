@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import type { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 import { BookingsService } from './bookings.service.js';
 
 const customer = { id: 1n, uid: 'customer-a', userName: 'a', role: 'CUSTOMER' };
@@ -23,9 +24,13 @@ describe('BookingsService cancelSeats', () => {
     $queryRaw: vi.fn(),
     booking: { findFirst: vi.fn(), update: vi.fn() },
   };
-  const bookingsService = new BookingsService({
-    $transaction: (run: (client: typeof tx) => unknown) => run(tx),
-  } as unknown as PrismaService);
+  const seatUpdates = { publish: vi.fn() };
+  const bookingsService = new BookingsService(
+    {
+      $transaction: (run: (client: typeof tx) => unknown) => run(tx),
+    } as unknown as PrismaService,
+    seatUpdates as unknown as SeatUpdatesService,
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,7 +42,14 @@ describe('BookingsService cancelSeats', () => {
       seats,
       eventInfo,
     });
-    tx.booking.update.mockResolvedValue({ uid: 'booking-a', eventInfo });
+    tx.booking.update.mockResolvedValue({
+      uid: 'booking-a',
+      eventInfo: { ...eventInfo, uid: 'event-a' },
+      seats: [
+        { uid: 'C-1', seatInfo: { uid: 'hall-C-1' } },
+        { uid: 'G-3', seatInfo: { uid: 'hall-G-3' } },
+      ],
+    });
   });
 
   afterEach(() => {
@@ -78,6 +90,11 @@ describe('BookingsService cancelSeats', () => {
     expect(data.status).toBe('PAID');
     expect(data.seats.update).toHaveLength(1);
     expect(data.seatClaims.deleteMany.seatId.in).toEqual([15n]);
+    expect(seatUpdates.publish).toHaveBeenCalledWith(
+      'event-a',
+      ['hall-G-3'],
+      'FREE',
+    );
   });
 
   it('rejects a seat that is already cancelled or not in the booking', async () => {

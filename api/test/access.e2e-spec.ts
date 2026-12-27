@@ -1,10 +1,12 @@
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import dayjs from 'dayjs';
+import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import { configureApp } from '../apps/api/src/app.setup.js';
 import { ROLE, type RoleName } from '@app/common/constants/roles.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 import { testModule } from './fixtures/test-module.js';
 
 type Row = Record<string, any>;
@@ -101,6 +103,7 @@ describe('Access rules (e2e)', () => {
         user: fakeTable([customerA, customerB, organizerA, organizerB]),
         booking: fakeTable([bookingA, bookingB]),
         event: fakeTable([eventA, eventB]),
+        section: { findMany: async () => [] },
         webhookEvent: {
           findMany: async () => [{ outcome: 'AMOUNT_MISMATCH' }],
         },
@@ -109,18 +112,34 @@ describe('Access rules (e2e)', () => {
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();
     configureApp(app);
-    await app.init();
+    await app.listen(0);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  const bearer = (as: typeof customerA) => {
-    const token = app
+  const token = (as: typeof customerA) =>
+    app
       .get(JwtService)
       .sign({ sub: as.uid, userName: as.userName, role: as.role });
-    return `Bearer ${token}`;
+
+  const bearer = (as: typeof customerA) => `Bearer ${token(as)}`;
+
+  // resolves when the handshake is accepted, rejects with the server's message
+  const openSeatMap = async (auth: { token?: string; eventUid: string }) => {
+    const socket = io(await app.getUrl(), {
+      auth,
+      transports: ['websocket'],
+      reconnection: false,
+    });
+    return new Promise<Socket>((resolve, reject) => {
+      socket.on('connect', () => resolve(socket));
+      socket.on('connect_error', (error) => {
+        socket.close();
+        reject(error);
+      });
+    });
   };
 
   const get = (path: string, as: typeof customerA) =>
@@ -134,12 +153,14 @@ describe('Access rules (e2e)', () => {
       .set('Authorization', bearer(as))
       .send({ seatUids });
 
-  it.each(['/bookings', '/bookings/booking-a', '/reports/events'])(
-    'GET %s needs a login',
-    async (path) => {
-      await request(app.getHttpServer()).get(`/api${path}`).expect(401);
-    },
-  );
+  it.each([
+    '/bookings',
+    '/bookings/booking-a',
+    '/events/event-a/seat-map',
+    '/reports/events',
+  ])('GET %s needs a login', async (path) => {
+    await request(app.getHttpServer()).get(`/api${path}`).expect(401);
+  });
 
   it('a customer opens their own booking', async () => {
     const res = await get('/bookings/booking-a', customerA).expect(200);
@@ -156,6 +177,50 @@ describe('Access rules (e2e)', () => {
     await cancel(customerB).expect(404);
     await cancel(organizerA).expect(403);
     await cancel(customerA, []).expect(400);
+  });
+
+  it('a customer opens the seat map of any event', async () => {
+    const res = await get('/events/event-b/seat-map', customerA).expect(200);
+    expect(res.body.data).toMatchObject({ version: 0, sections: [] });
+  });
+
+  it("an organizer can't open the seat map of another organizer's event", async () => {
+    await get('/events/event-b/seat-map', organizerA).expect(404);
+    await expect(
+      openSeatMap({ token: token(organizerA), eventUid: 'event-b' }),
+    ).rejects.toThrow('Event not found');
+  });
+
+  it('the WebSocket needs a valid token', async () => {
+    await expect(openSeatMap({ eventUid: 'event-a' })).rejects.toThrow(
+      'Missing access token',
+    );
+    await expect(
+      openSeatMap({ token: 'not-a-token', eventUid: 'event-a' }),
+    ).rejects.toThrow('Invalid or expired access token');
+  });
+
+  it('a seat map gets the updates of its own event only', async () => {
+    const socket = await openSeatMap({
+      token: token(customerA),
+      eventUid: 'event-a',
+    });
+    const updates: unknown[] = [];
+    socket.on('seats', (update) => updates.push(update));
+
+    const seatUpdates = app.get(SeatUpdatesService);
+    seatUpdates.publish('event-b', ['B-1'], 'HELD');
+    seatUpdates.publish('event-a', ['A-1'], 'HELD');
+    await vi.waitFor(() => expect(updates).toHaveLength(1));
+    socket.close();
+
+    expect(updates).toEqual([
+      {
+        eventUid: 'event-a',
+        version: 1,
+        changes: [{ seatUid: 'A-1', status: 'HELD' }],
+      },
+    ]);
   });
 
   it('TC-20: a customer gets 403 on a report', async () => {

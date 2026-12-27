@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import type { Env } from '@app/common/config/env.js';
 import { signWebhook } from '@app/common/utils/webhook-signature.util.js';
 import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import type { SeatUpdatesService } from '@app/infra/redis/seat-updates.service.js';
 import { WebhooksService } from './webhooks.service.js';
 
 const SECRET = 'whsec_fullstack_test';
@@ -12,7 +13,11 @@ describe('WebhooksService', () => {
   const tx = {
     $queryRaw: vi.fn(),
     booking: { update: vi.fn(), updateMany: vi.fn() },
-    payment: { findUnique: vi.fn(), update: vi.fn() },
+    payment: {
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      update: vi.fn(),
+    },
     seatClaim: { count: vi.fn(), deleteMany: vi.fn() },
     webhookEvent: { create: vi.fn() },
   };
@@ -21,10 +26,12 @@ describe('WebhooksService', () => {
     $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)),
   };
   const addJob = vi.fn();
+  const seatUpdates = { publish: vi.fn() };
   const webhooksService = new WebhooksService(
     prisma as unknown as PrismaService,
     { get: () => SECRET } as unknown as ConfigService<Env, true>,
     { add: addJob } as unknown as Queue,
+    seatUpdates as unknown as SeatUpdatesService,
   );
 
   beforeEach(() => {
@@ -32,6 +39,9 @@ describe('WebhooksService', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2026-12-30T12:00:00+06:00');
     tx.seatClaim.count.mockResolvedValue(0);
+    tx.payment.findUniqueOrThrow.mockResolvedValue({
+      bookingInfo: { eventInfo: { uid: 'event-a' }, seats: [] },
+    });
     addJob.mockRejectedValue(new Error('redis is down'));
   });
 
@@ -79,6 +89,23 @@ describe('WebhooksService', () => {
     expect(addJob).toHaveBeenCalledOnce();
   });
 
+  it('a success tells open seat maps that the seats are sold', async () => {
+    pay('PENDING', 'HELD');
+    tx.payment.findUniqueOrThrow.mockResolvedValue({
+      bookingInfo: {
+        eventInfo: { uid: 'event-a' },
+        seats: [{ seatInfo: { uid: 'C-1' } }, { seatInfo: { uid: 'C-2' } }],
+      },
+    });
+
+    await send('payment.succeeded');
+    expect(seatUpdates.publish).toHaveBeenCalledWith(
+      'event-a',
+      ['C-1', 'C-2'],
+      'SOLD',
+    );
+  });
+
   it.each([
     ['payment.succeeded', 'SUCCEEDED', 'PAID', 'DUPLICATE'],
     ['payment.failed', 'SUCCEEDED', 'PAID', 'IGNORED'],
@@ -92,6 +119,7 @@ describe('WebhooksService', () => {
       expect(tx.payment.update).not.toHaveBeenCalled();
       expect(tx.booking.update).not.toHaveBeenCalled();
       expect(addJob).not.toHaveBeenCalled();
+      expect(seatUpdates.publish).not.toHaveBeenCalled();
     },
   );
 
