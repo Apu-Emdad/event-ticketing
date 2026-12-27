@@ -104,4 +104,4 @@ vite.config.ts.timestamp-*
 
 .turbo
 
-src/generated/
+libs/infra/generated/

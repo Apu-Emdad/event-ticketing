@@ -1,14 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import dayjs from 'dayjs';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
-import { signWebhook } from '../src/common/utils/webhook-signature.util.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
-import { FakeRedis } from './fakes/fake-redis.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { signWebhook } from '@app/common/utils/webhook-signature.util.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { testModule } from './fixtures/test-module.js';
 
 // the spaces must survive, the signature is over the raw body
 const BODY =
@@ -21,9 +18,7 @@ describe('POST /webhooks/payment (e2e)', () => {
   let secret: string;
 
   beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    })
+    const moduleFixture = await testModule()
       .overrideProvider(PrismaService)
       .useValue({
         $queryRaw: async () => [],
@@ -33,8 +28,6 @@ describe('POST /webhooks/payment (e2e)', () => {
         payment: { findUnique: findPayment },
         webhookEvent: { create: saveEvent },
       })
-      .overrideProvider(RedisService)
-      .useValue(new FakeRedis())
       .compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>({

@@ -1,16 +1,14 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { AppModule } from './../src/app.module.js';
-import { configureApp } from './../src/app.setup.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { testModule } from './fixtures/test-module.js';
 
 describe('Health (e2e)', () => {
   let app: NestExpressApplication;
 
   beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+    const moduleFixture: TestingModule = await testModule().compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();
     configureApp(app);

@@ -1,13 +1,10 @@
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
-import { ROLE, type RoleName } from '../src/common/constants/roles.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
-import { FakeRedis } from './fakes/fake-redis.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { ROLE, type RoleName } from '@app/common/constants/roles.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { testModule } from './fixtures/test-module.js';
 
 const labels = ['A-1', 'A-2', 'A-3', 'A-4', 'A-5', 'A-6', 'A-7'];
 const seats = labels.map((uid, i) => ({
@@ -22,9 +19,7 @@ describe('POST /holds (e2e)', () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    })
+    const moduleFixture = await testModule()
       .overrideProvider(PrismaService)
       .useValue({
         user: { findUnique: async () => ({ id: 1n }) },
@@ -38,8 +33,6 @@ describe('POST /holds (e2e)', () => {
           return run(this);
         },
       })
-      .overrideProvider(RedisService)
-      .useValue(new FakeRedis())
       .compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();

@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test, TestingModule } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import dayjs from 'dayjs';
 import request from 'supertest';
-import { AppModule } from './../src/app.module.js';
-import { configureApp } from './../src/app.setup.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
-import { FakeRedis } from './fakes/fake-redis.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { testModule } from './fixtures/test-module.js';
 
 type FakeUser = Record<string, any>;
 
@@ -55,13 +53,9 @@ describe('Auth (e2e)', () => {
         roleInfo: { name: 'CUSTOMER' },
       },
     ]);
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
+    const moduleFixture: TestingModule = await testModule()
       .overrideProvider(PrismaService)
       .useValue(fakePrisma)
-      .overrideProvider(RedisService)
-      .useValue(new FakeRedis())
       .compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();

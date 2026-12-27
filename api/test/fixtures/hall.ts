@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import dayjs from 'dayjs';
-import { ROLE } from '../../src/common/constants/roles.js';
-import type { PrismaService } from '../../src/infra/prisma/prisma.service.js';
+import { ROLE } from '@app/common/constants/roles.js';
+import type { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
 export type Hall = Awaited<ReturnType<typeof createHall>>;
 
@@ -73,7 +73,8 @@ export const createHall = async (
     seatUids: Object.fromEntries(
       seats.map((seat) => [`${seat.row}-${seat.number}`, seat.uid]),
     ),
-    customers: users.map(({ uid, userName }) => ({
+    customers: users.map(({ id, uid, userName }) => ({
+      id,
       uid,
       userName,
       role: ROLE.CUSTOMER,
