@@ -1,11 +1,26 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import dayjs from 'dayjs';
 import { BOOKING_SELECT } from '@app/common/constants/prisma-select.js';
 import { ROLE } from '@app/common/constants/roles.js';
 import type { Result } from '@app/common/interfaces/result.interface.js';
 import type { Prisma } from '@app/infra/generated/prisma/client.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import type { AuthUser } from '@app/common/interfaces/auth-user.interface.js';
-import { BookingsQueryDto } from './bookings.dto.js';
+import { percentHalfUp, refundPercentBps } from '../pricing/pricing.engine.js';
+import { BookingsQueryDto, CancelSeatsDto } from './bookings.dto.js';
+
+// what a cancel gives back now, so the customer sees it before cancelling
+const withRefundBps = (
+  booking: Prisma.BookingGetPayload<{ select: typeof BOOKING_SELECT }>,
+) => ({
+  ...booking,
+  refundBps: refundPercentBps(booking.eventInfo),
+});
 
 @Injectable()
 export class BookingsService {
@@ -33,7 +48,7 @@ export class BookingsService {
     return {
       status: HttpStatus.OK,
       message: 'Bookings fetched successfully',
-      data: { total, bookings },
+      data: { total, bookings: bookings.map(withRefundBps) },
     };
   }
 
@@ -76,7 +91,75 @@ export class BookingsService {
     return {
       status: HttpStatus.OK,
       message: 'Booking fetched successfully',
-      data: { ...booking, webhookEvents },
+      data: { ...withRefundBps(booking), webhookEvents },
+    };
+  }
+
+  async cancelSeats(
+    uid: string,
+    dto: CancelSeatsDto,
+    authUser: AuthUser,
+  ): Promise<Result> {
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      // a second cancel waits here, so no seat is refunded twice
+      await tx.$queryRaw`SELECT id FROM bookings WHERE uid = ${uid} FOR UPDATE`;
+
+      const booking = await tx.booking.findFirst({
+        where: { uid, userId: authUser.id },
+        include: {
+          seats: { where: { cancelledAt: null } },
+          eventInfo: {
+            include: { refundTiers: { orderBy: { minHoursBefore: 'desc' } } },
+          },
+        },
+      });
+
+      if (!booking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      if (booking.status !== 'PAID') {
+        throw new ConflictException('Only a paid booking can be cancelled');
+      }
+
+      const seats = booking.seats.filter((seat) =>
+        dto.seatUids.includes(seat.uid),
+      );
+      if (seats.length !== dto.seatUids.length) {
+        throw new ConflictException(
+          'Some seats are already cancelled or not in this booking',
+        );
+      }
+
+      const now = dayjs();
+      const refundBps = refundPercentBps(booking.eventInfo, now);
+
+      // without its claim a seat is on sale again
+      return tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          status: seats.length === booking.seats.length ? 'CANCELLED' : 'PAID',
+          seats: {
+            update: seats.map((seat) => ({
+              where: { id: seat.id },
+              data: {
+                cancelledAt: now.toDate(),
+                refund: percentHalfUp(seat.net, refundBps),
+              },
+            })),
+          },
+          seatClaims: {
+            deleteMany: { seatId: { in: seats.map((seat) => seat.seatId) } },
+          },
+        },
+        select: BOOKING_SELECT,
+      });
+    });
+
+    return {
+      status: HttpStatus.OK,
+      message: 'Seats cancelled successfully',
+      data: withRefundBps(cancelled),
     };
   }
 }

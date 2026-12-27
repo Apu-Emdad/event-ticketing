@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { signWebhook } from '@app/common/utils/webhook-signature.util.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { RedisService } from '@app/infra/redis/redis.service.js';
+import { BookingsService } from '../apps/api/src/modules/bookings/bookings.service.js';
 import { HoldsService } from '../apps/api/src/modules/holds/holds.service.js';
 import { PaymentsService } from '../apps/api/src/modules/payments/payments.service.js';
 import { TicketsService } from '../apps/worker/src/tickets.service.js';
@@ -16,6 +17,7 @@ import { testModule } from './fixtures/test-module.js';
 describe('Payments on real PostgreSQL', () => {
   let moduleFixture: TestingModule;
   let prisma: PrismaService;
+  let bookingsService: BookingsService;
   let holdsService: HoldsService;
   let paymentsService: PaymentsService;
   let webhooksService: WebhooksService;
@@ -25,6 +27,7 @@ describe('Payments on real PostgreSQL', () => {
   beforeAll(async () => {
     moduleFixture = await testModule().compile();
     prisma = moduleFixture.get(PrismaService);
+    bookingsService = moduleFixture.get(BookingsService);
     holdsService = moduleFixture.get(HoldsService);
     paymentsService = moduleFixture.get(PaymentsService);
     webhooksService = moduleFixture.get(WebhooksService);
@@ -209,5 +212,40 @@ describe('Payments on real PostgreSQL', () => {
       startPayment(booking),
     ]);
     expect(second).toEqual(first);
+  });
+
+  it('a double cancel refunds once, and the seats can be held again', async () => {
+    const booking = await hold(0);
+    await send('payment.succeeded', await startPayment(booking));
+
+    const booked = await prisma.bookingSeat.findMany({
+      where: { bookingInfo: { uid: booking } },
+    });
+    const cancel = () =>
+      bookingsService.cancelSeats(
+        booking,
+        { seatUids: booked.map((seat) => seat.uid) },
+        hall.customers[0],
+      );
+    const results = await Promise.allSettled([cancel(), cancel()]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    // 2 GOLD seats with early bird, 198,000 each, 90%
+    const seats = await prisma.bookingSeat.findMany({
+      where: { bookingInfo: { uid: booking } },
+    });
+    expect(seats.map((seat) => seat.refund)).toEqual([178_200, 178_200]);
+    expect(await readBooking(booking)).toMatchObject({
+      status: 'CANCELLED',
+      seatClaims: { length: 0 },
+    });
+
+    expect(await readBooking(await hold(1))).toMatchObject({
+      status: 'HELD',
+      seatClaims: { length: 2 },
+    });
   });
 });
