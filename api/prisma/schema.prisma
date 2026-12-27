@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output   = "../libs/infra/generated/prisma"
 }
 
 datasource db {
@@ -203,7 +203,7 @@ model Booking {
 
   @@unique([userId, idempotencyKey])
   @@index([eventId, paidAt])
-  @@index([status, expiresAt])
+  @@index([status, paidAt])
   @@map("bookings")
 }
 

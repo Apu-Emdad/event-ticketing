@@ -2,8 +2,8 @@ import { config } from 'dotenv';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
 import dayjs from 'dayjs';
-import { ROLE, type RoleName } from '../src/common/constants/roles.js';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { ROLE, type RoleName } from '../libs/common/constants/roles.js';
+import { PrismaClient } from '../libs/infra/generated/prisma/client.js';
 
 config({ path: ['.env', '../.env'], quiet: true });
 

@@ -1,13 +1,10 @@
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
-import { ROLE, type RoleName } from '../src/common/constants/roles.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
-import { FakeRedis } from './fakes/fake-redis.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { ROLE, type RoleName } from '@app/common/constants/roles.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { testModule } from './fixtures/test-module.js';
 
 type Row = Record<string, any>;
 
@@ -19,36 +16,58 @@ const matches = (row: Row, where: Row): boolean =>
       : row[key] === value,
   );
 
-const fakeTable = (rows: Row[]) => ({
-  findUnique: async ({ where }: { where: Row }) =>
-    rows.find((row) => matches(row, where)) ?? null,
-  findFirst: async ({ where }: { where: Row }) =>
-    rows.find((row) => matches(row, where)) ?? null,
-  findMany: async ({ where }: { where: Row }) =>
-    rows.filter((row) => matches(row, where)),
-  count: async ({ where }: { where: Row }) =>
-    rows.filter((row) => matches(row, where)).length,
+// returns only the selected fields, like Prisma
+const pick = (row: Row, select: Row): Row =>
+  Object.fromEntries(
+    Object.keys(select)
+      .filter((key) => key in row)
+      .map((key) => [
+        key,
+        select[key].select && !Array.isArray(row[key])
+          ? pick(row[key], select[key].select)
+          : row[key],
+      ]),
+  );
+
+const fakeTable = (rows: Row[]) => {
+  const findMany = async ({ where, select }: { where: Row; select: Row }) =>
+    rows.filter((row) => matches(row, where)).map((row) => pick(row, select));
+  const findOne = async (args: { where: Row; select: Row }) =>
+    (await findMany(args))[0] ?? null;
+
+  return {
+    findMany,
+    findUnique: findOne,
+    findFirst: findOne,
+    count: async ({ where }: { where: Row }) =>
+      rows.filter((row) => matches(row, where)).length,
+  };
+};
+
+const user = (id: bigint, uid: string, role: RoleName) => ({
+  id,
+  uid,
+  userName: uid,
+  role,
 });
 
-const user = (uid: string, role: RoleName) => ({ uid, userName: uid, role });
+const customerA = user(1n, 'customer-a', ROLE.CUSTOMER);
+const customerB = user(2n, 'customer-b', ROLE.CUSTOMER);
+const organizerA = user(3n, 'organizer-a', ROLE.ORGANIZER);
+const organizerB = user(4n, 'organizer-b', ROLE.ORGANIZER);
 
-const customerA = user('customer-a', ROLE.CUSTOMER);
-const customerB = user('customer-b', ROLE.CUSTOMER);
-const organizerA = user('organizer-a', ROLE.ORGANIZER);
-const organizerB = user('organizer-b', ROLE.ORGANIZER);
-
-const eventA = { uid: 'event-a', organizerInfo: { uid: organizerA.uid } };
-const eventB = { uid: 'event-b', organizerInfo: { uid: organizerB.uid } };
+const eventA = { uid: 'event-a', organizerId: organizerA.id };
+const eventB = { uid: 'event-b', organizerId: organizerB.id };
 
 const bookingA = {
   uid: 'booking-a',
-  userInfo: { uid: customerA.uid },
+  userId: customerA.id,
   eventInfo: eventA,
   payments: [{ paymentRef: 'PAY-A' }],
 };
 const bookingB = {
   uid: 'booking-b',
-  userInfo: { uid: customerB.uid },
+  userId: customerB.id,
   eventInfo: eventB,
   payments: [],
 };
@@ -57,9 +76,7 @@ describe('Access rules (e2e)', () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    })
+    const moduleFixture = await testModule()
       .overrideProvider(PrismaService)
       .useValue({
         user: fakeTable([customerA, customerB, organizerA, organizerB]),
@@ -69,8 +86,6 @@ describe('Access rules (e2e)', () => {
           findMany: async () => [{ outcome: 'AMOUNT_MISMATCH' }],
         },
       })
-      .overrideProvider(RedisService)
-      .useValue(new FakeRedis())
       .compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();

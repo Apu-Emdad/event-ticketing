@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { Test, type TestingModule } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
 import dayjs from 'dayjs';
-import { AppModule } from '../src/app.module.js';
-import { signWebhook } from '../src/common/utils/webhook-signature.util.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
-import { HoldsService } from '../src/modules/holds/holds.service.js';
-import { PaymentsService } from '../src/modules/payments/payments.service.js';
-import { WebhooksService } from '../src/modules/webhooks/webhooks.service.js';
+import { signWebhook } from '@app/common/utils/webhook-signature.util.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { RedisService } from '@app/infra/redis/redis.service.js';
+import { HoldsService } from '../apps/api/src/modules/holds/holds.service.js';
+import { PaymentsService } from '../apps/api/src/modules/payments/payments.service.js';
+import { TicketsService } from '../apps/worker/src/tickets.service.js';
+import { WebhooksService } from '../apps/api/src/modules/webhooks/webhooks.service.js';
 import { FakeRedis } from './fakes/fake-redis.js';
 import { createHall, type Hall } from './fixtures/hall.js';
+import { testModule } from './fixtures/test-module.js';
 
 describe('Payments on real PostgreSQL', () => {
   let moduleFixture: TestingModule;
@@ -22,10 +23,7 @@ describe('Payments on real PostgreSQL', () => {
   let hall: Hall;
 
   beforeAll(async () => {
-    moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(RedisService)
-      .useFactory({ factory: () => new FakeRedis() })
-      .compile();
+    moduleFixture = await testModule().compile();
     prisma = moduleFixture.get(PrismaService);
     holdsService = moduleFixture.get(HoldsService);
     paymentsService = moduleFixture.get(PaymentsService);
@@ -97,7 +95,7 @@ describe('Payments on real PostgreSQL', () => {
       include: { payments: true, seatClaims: true },
     });
 
-  it('TC-16: the same event 3 times in parallel pays once', async () => {
+  it('TC-16: the same event 3 times in parallel pays once, one ticket per seat', async () => {
     const booking = await hold(0);
     const payment = await startPayment(booking);
 
@@ -118,6 +116,18 @@ describe('Payments on real PostgreSQL', () => {
         where: { paymentRef: payment.paymentRef },
       }),
     ).toBe(3);
+
+    const ticketsService = new TicketsService(prisma);
+    await Promise.all([
+      ticketsService.createTickets(),
+      ticketsService.createTickets(),
+      ticketsService.createTickets(),
+    ]);
+    expect(
+      await prisma.ticket.count({
+        where: { bookingSeatInfo: { bookingInfo: { uid: booking } } },
+      }),
+    ).toBe(2);
   });
 
   it('TC-17: a failed event after a success changes nothing', async () => {

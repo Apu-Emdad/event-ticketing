@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { HttpException } from '@nestjs/common';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { AppModule } from '../src/app.module.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
-import { RedisService } from '../src/infra/redis/redis.service.js';
-import { HoldsService } from '../src/modules/holds/holds.service.js';
+import type { TestingModule } from '@nestjs/testing';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
+import { RedisService } from '@app/infra/redis/redis.service.js';
+import { HoldsService } from '../apps/api/src/modules/holds/holds.service.js';
 import { FakeRedis } from './fakes/fake-redis.js';
 import { createHall, type Hall } from './fixtures/hall.js';
+import { testModule } from './fixtures/test-module.js';
 
 describe('Seat holds on real PostgreSQL', () => {
   let moduleFixture: TestingModule;
@@ -15,10 +15,7 @@ describe('Seat holds on real PostgreSQL', () => {
   let hall: Hall;
 
   beforeAll(async () => {
-    moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(RedisService)
-      .useFactory({ factory: () => new FakeRedis() })
-      .compile();
+    moduleFixture = await testModule().compile();
     prisma = moduleFixture.get(PrismaService);
     holdsService = moduleFixture.get(HoldsService);
     hall = await createHall(prisma, 50);
