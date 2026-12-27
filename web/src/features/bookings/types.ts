@@ -1,5 +1,5 @@
 export type BookingStatus =
-  'HELD' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'REFUND_DUE';
+  'HELD' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'REFUND_DUE' | 'AMOUNT_MISMATCH';
 
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
 
@@ -39,6 +39,7 @@ export interface Booking {
   vat: number;
   payable: number;
   refundBps: number;
+  userInfo: { email: string };
   eventInfo: { uid: string; name: string; startsAt: string };
   seats: BookingSeat[];
   payments: Payment[];

@@ -1,12 +1,13 @@
 import { Group, Pagination, Table, Text } from '@mantine/core';
 import type { CSSProperties, ReactNode } from 'react';
-import { getErrorMessage } from '@/shared/api/interceptor';
 import { EmptyState } from './EmptyState';
 import { ErrorState } from './ErrorState';
 import { PageLoader } from './PageLoader';
 
 export interface TableHeader<T> {
   label: string;
+  align?: 'right';
+  visibleFrom?: 'sm';
   render: (row: T) => ReactNode;
 }
 
@@ -20,12 +21,11 @@ interface TablePagination {
 interface Props<T> {
   headers: TableHeader<T>[];
   rows: T[];
-  isPending: boolean;
-  error: unknown;
-  onRetry: () => void;
-  emptyTitle: string;
+  isPending?: boolean;
+  errorMessage?: string;
+  onRetry?: () => void;
+  emptyTitle?: string;
   emptyDescription?: string;
-  minWidth?: number;
   maxTableHeight?: CSSProperties['maxHeight'];
   pagination?: TablePagination;
 }
@@ -34,18 +34,17 @@ export const CustomTable = <T,>({
   headers,
   rows,
   isPending,
-  error,
+  errorMessage,
   onRetry,
-  emptyTitle,
+  emptyTitle = 'No data found',
   emptyDescription,
-  minWidth = 640,
   maxTableHeight = '65vh',
   pagination,
 }: Props<T>) => {
   if (isPending) return <PageLoader />;
 
-  if (error) {
-    return <ErrorState message={getErrorMessage(error)} onRetry={onRetry} />;
+  if (errorMessage) {
+    return <ErrorState message={errorMessage} onRetry={onRetry} />;
   }
 
   if (rows.length === 0) {
@@ -58,12 +57,27 @@ export const CustomTable = <T,>({
 
   return (
     <>
-      <Table.ScrollContainer minWidth={minWidth} maxHeight={maxTableHeight}>
-        <Table highlightOnHover stickyHeader verticalSpacing="sm">
+      <Table.ScrollContainer
+        minWidth={0}
+        maxHeight={maxTableHeight}
+        scrollAreaProps={{ offsetScrollbars: false }}
+      >
+        <Table
+          highlightOnHover
+          stickyHeader
+          verticalSpacing="sm"
+          horizontalSpacing="sm"
+        >
           <Table.Thead>
             <Table.Tr>
               {headers.map((header, index) => (
-                <Table.Th key={index}>{header.label}</Table.Th>
+                <Table.Th
+                  key={index}
+                  ta={header.align}
+                  visibleFrom={header.visibleFrom}
+                >
+                  {header.label}
+                </Table.Th>
               ))}
             </Table.Tr>
           </Table.Thead>
@@ -71,7 +85,13 @@ export const CustomTable = <T,>({
             {rows.map((row, rowIndex) => (
               <Table.Tr key={rowIndex}>
                 {headers.map((header, index) => (
-                  <Table.Td key={index}>{header.render(row)}</Table.Td>
+                  <Table.Td
+                    key={index}
+                    ta={header.align}
+                    visibleFrom={header.visibleFrom}
+                  >
+                    {header.render(row)}
+                  </Table.Td>
                 ))}
               </Table.Tr>
             ))}
@@ -82,7 +102,7 @@ export const CustomTable = <T,>({
       {pagination && totalPages > 1 && (
         <Group
           justify="space-between"
-          px="md"
+          px="sm"
           py="sm"
           style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}
         >
